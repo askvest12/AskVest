@@ -46,6 +46,15 @@ public sealed class FundingSchemaTests
     }
 
     [Fact]
+    public async Task Provider_Reference_On_Deposit_Intents_Is_Unique()
+    {
+        await InsertDepositIntentAsync("ref-1");
+        var exception = await Should.ThrowAsync<PostgresException>(
+            () => InsertDepositIntentAsync("ref-1"));
+        exception.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+    }
+
+    [Fact]
     public async Task User_And_Idempotency_Key_On_Withdrawals_Is_Unique()
     {
         var userId = Guid.CreateVersion7();
@@ -112,6 +121,19 @@ public sealed class FundingSchemaTests
                 (id, provider_key, event_id, received_at, outcome, body_hash)
             VALUES
                 ('{{Guid.CreateVersion7()}}', '{{providerKey}}', '{{eventId}}', now(), 'processed', 'hash');
+            """,
+            TestContext.Current.CancellationToken);
+
+    private async Task InsertDepositIntentAsync(string providerReference)
+        => await Database.ExecuteAsync(
+            _fixture.AppConnectionString,
+            $$"""
+            INSERT INTO funding.deposit_intents
+                (id, user_id, currency, amount, provider_key, provider_reference,
+                 provider_deposit_id, instruction_json, state, created_at, updated_at)
+            VALUES
+                ('{{Guid.CreateVersion7()}}', '{{Guid.CreateVersion7()}}', 'NGN', 1000,
+                 'yara-ngn', '{{providerReference}}', 'dep-1', '{}', 'open', now(), now());
             """,
             TestContext.Current.CancellationToken);
 

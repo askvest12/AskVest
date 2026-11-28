@@ -2,6 +2,8 @@ namespace AskVest.Modules.Funding.Endpoints;
 
 public sealed record CreateFundingAccountRequest(string? Currency);
 
+public sealed record CreateDepositIntentRequest(string? Currency, string? Amount);
+
 public sealed record CreateConversionQuoteRequest(string? Pair, string? SourceAmount);
 
 public sealed record ExecuteConversionRequest(Guid? QuoteId);

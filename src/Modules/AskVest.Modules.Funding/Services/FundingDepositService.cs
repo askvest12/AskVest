@@ -493,6 +493,84 @@ internal sealed class FundingDepositService(
                 logger.LogError(exception, "Deposit polling failed unexpectedly for provider {ProviderKey}.", providerKey);
             }
         }
+
+        await ProcessDepositIntentsAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Polls open deposit intents on providers that issue per-deposit
+    /// payment details. Each report flows through the same deposit
+    /// pipeline as webhooks; an intent closes once the provider reports a
+    /// non-pending state.
+    /// </summary>
+    private async Task ProcessDepositIntentsAsync(CancellationToken cancellationToken)
+    {
+        var open = await db.DepositIntents
+            .Where(row => row.State == "open")
+            .OrderBy(row => row.UpdatedAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+        foreach (var intent in open)
+        {
+            if (!providers.TryGet(intent.ProviderKey, out var provider)
+                || provider is not IFundingDepositIntents intents)
+            {
+                continue;
+            }
+
+            FundingDepositItem? item;
+            try
+            {
+                item = await intents.GetDepositIntentAsync(intent.ProviderReference, cancellationToken);
+            }
+            catch (FundingProviderException exception)
+            {
+                logger.LogWarning(
+                    "Deposit intent polling failed for provider {ProviderKey}: {Kind}.",
+                    intent.ProviderKey, exception.Kind);
+                continue;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            if (item is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                await ApplyReportAsync(intent.ProviderKey, item, null, cancellationToken);
+            }
+            catch (FundingProviderException exception)
+            {
+                logger.LogWarning(
+                    "Deposit intent report failed for provider {ProviderKey}: {Kind}.",
+                    intent.ProviderKey, exception.Kind);
+                continue;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(
+                    exception, "Deposit intent report failed unexpectedly for provider {ProviderKey}.",
+                    intent.ProviderKey);
+                continue;
+            }
+
+            if (item.State != FundingDepositReportState.Pending)
+            {
+                intent.State = "closed";
+                intent.DetailCode = item.State.ToString().ToLowerInvariant();
+                intent.UpdatedAt = timeProvider.GetUtcNow();
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
     }
 
     private async Task<string?> ReadCursorAsync(string providerKey, CancellationToken cancellationToken)

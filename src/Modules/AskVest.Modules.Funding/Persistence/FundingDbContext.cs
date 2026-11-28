@@ -13,6 +13,8 @@ public class FundingDbContext(DbContextOptions<FundingDbContext> options) : DbCo
 
     public DbSet<FundingDeposit> Deposits => Set<FundingDeposit>();
 
+    public DbSet<FundingDepositIntent> DepositIntents => Set<FundingDepositIntent>();
+
     public DbSet<FundingConversion> Conversions => Set<FundingConversion>();
 
     public DbSet<FundingBeneficiary> Beneficiaries => Set<FundingBeneficiary>();
@@ -74,6 +76,32 @@ public class FundingDbContext(DbContextOptions<FundingDbContext> options) : DbCo
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_deposits_amount",
                 "amount > 0 AND provider_fee >= 0 AND shortfall >= 0"));
+        });
+
+        modelBuilder.Entity<FundingDepositIntent>(entity =>
+        {
+            entity.ToTable("deposit_intents");
+            entity.HasKey(intent => intent.Id);
+            entity.Property(intent => intent.UserId).IsRequired();
+            entity.Property(intent => intent.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(intent => intent.Amount).HasColumnType("numeric(28,8)").IsRequired();
+            entity.Property(intent => intent.ProviderKey).HasMaxLength(32).IsRequired();
+            entity.Property(intent => intent.ProviderReference).HasMaxLength(128).IsRequired();
+            entity.Property(intent => intent.ProviderDepositId).HasMaxLength(128).IsRequired();
+            entity.Property(intent => intent.InstructionJson).HasColumnType("text").IsRequired();
+            entity.Property(intent => intent.State).HasMaxLength(16).IsRequired();
+            entity.Property(intent => intent.DetailCode).HasMaxLength(64);
+            entity.Property(intent => intent.CreatedAt).IsRequired();
+            entity.Property(intent => intent.UpdatedAt).IsRequired();
+            entity.HasIndex(intent => intent.ProviderReference).IsUnique();
+            entity.HasIndex(intent => new { intent.UserId, intent.CreatedAt });
+            entity.HasIndex(intent => new { intent.State, intent.UpdatedAt });
+            entity.ToTable(table => table.HasCheckConstraint(
+                "ck_deposit_intents_state",
+                "state IN ('open', 'closed')"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "ck_deposit_intents_amount",
+                "amount > 0"));
         });
 
         modelBuilder.Entity<FundingConversion>(entity =>

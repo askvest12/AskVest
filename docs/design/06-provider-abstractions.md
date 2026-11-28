@@ -236,27 +236,27 @@ Every real funding or FX adapter must satisfy, in addition to the general adapte
 
 Payment rails per country, FX coverage and licensing are open research. Record findings before selecting providers; these are launch blockers.
 
-Provider A below records the Yara findings (developers.yara.cash, verified against their OpenAPI and docs during the adapter build). Payment rails per country, FX coverage and licensing remain open research for the remaining providers; these are launch blockers.
+Provider A below records the Yara findings. Yara runs two API surfaces on api.yara.cash: the public API (developers.yara.cash, `/v1/*`) powering the `yara` adapter, and the private/legacy API (docs.yara.cash, `/api/v1/*`) powering the `yara-ngn` adapter. The private surface is the only live local-currency rail today: NGN deposits are per-intent onramps that issue a single-use PalmPay virtual account for an exact amount, and NGN payouts convert USD to NGN at the published rate into a bank account. Payment rails per country, FX coverage and licensing remain open research for the remaining providers; these are launch blockers.
 
 | Question | Yara | Provider B | Provider C |
 |---|---|---|---|
-| Payment rails per country: bank transfer, virtual accounts, mobile money | USD ACH/wire/SWIFT virtual accounts and payouts; NGN/GHS bank payout rails documented; NGN/GHS fiat ramps announced but not live | | |
-| Settlement time and finality rule per rail | Crypto deposits credit the merchant USD balance on `CONFIRMED` status; transfer statuses move `RESERVED` to `SUCCEEDED`/`FAILED` | | |
+| Payment rails per country: bank transfer, virtual accounts, mobile money | Public API: USD ACH/wire/SWIFT virtual accounts. Private API: NGN deposits via single-use PalmPay virtual accounts (`POST /api/v1/onramps`), settling to merchant USD balance; GHS/XOF not verified live | | |
+| Settlement time and finality rule per rail | Public: crypto deposits credit on `CONFIRMED`; transfers move `RESERVED` to `SUCCEEDED`/`FAILED`. Private: onramps move `DEPOSIT_PENDING` through funding `ACTIVE`/`PAID`/`FAILED`/`EXPIRED`/`REVIEW_REQUIRED` to `PAYOUT_SUCCESS`/`PAYOUT_FAILED`; `REVIEW_REQUIRED` stays pending | | |
 | Reversal, chargeback and return rules | open | | |
-| Fee structure per rail and per payout | Per-deposit `fee_usd` and `net_amount_usd` reported on each deposit; payout fees arrive on the quote (`POST /v1/transfers/quotes`) before the transfer is created | | |
-| Payer name verification against the account holder | Stablecoin deposits are bearer transfers with no payer identity; USD virtual-account deposits carry bank payer identity but need customer creation plus Tier-2 KYC/KYB | | |
-| Beneficiary name enquiry and match reporting | No recipient API: recipients are whitelisted in the Yara dashboard only, so `nameMatch` cannot be verified through the API; the adapter reports it as matched for a valid recipient id | | |
-| Payout rails and speed per country | USD payouts to US ACH/wire or SWIFT accounts funded from the merchant USD balance; NGN/GHS payouts funded by balance, NGN bank transfer or crypto deposit | | |
-| Whether the provider relies on our identity checks or runs its own KYC | Provider runs KYC/KYB for customers and virtual accounts (BVN-based); the adapter path uses only merchant-level operations | | |
-| Webhook signature scheme, retries and replay behavior | `X-Yara-Signature` header is HMAC-SHA256 hex of the raw body with the webhook secret; events carry unique ids for dedupe | | |
-| Idempotency support on payout endpoints | `X-Idempotency-Key` header on wallet creation, quotes and transfers; quote and transfer use derived keys so a retried payout cannot double-send | | |
+| Fee structure per rail and per payout | Public: per-deposit `fee_usd`/`net_amount_usd`; payout fees on the quote. Private: onramp reports `received_amount`, `net_source_amount` and `quoted_usd_amount`; NGN payout converts at `GET /api/rates` with no separate fee field | | |
+| Payer name verification against the account holder | Public: stablecoin deposits are bearer transfers; USD virtual accounts carry bank payer identity behind customer KYC/KYB. Private: PalmPay onramp payer identity is not exposed by the documented payload | | |
+| Beneficiary name enquiry and match reporting | Public: no recipient API, dashboard whitelist only. Private: `POST /api/v1/recipients` supports `BANK_ACCOUNT` bank details; no documented name-match field, so the adapter reports matched for a created recipient | | |
+| Payout rails and speed per country | Public: USD payouts to US ACH/wire or SWIFT from merchant USD balance. Private: `POST /api/v1/payout?pair=usd_ngn` pays NGN bank accounts (bankCode plus accountNumber, or a recipient id) funded from USD balance | | |
+| Whether the provider relies on our identity checks or runs its own KYC | Provider runs KYC/KYB for customers and virtual accounts (BVN-based); the implemented paths use merchant-level operations only | | |
+| Webhook signature scheme, retries and replay behavior | Two schemes: public `X-Yara-Signature` is HMAC-SHA256 hex of the raw body; private `x-yara-signature` is HMAC-SHA512 hex of the raw body (docs key it by the API key encryption secret, configured as the route webhook secret), with `data.eventId` dedupe ids and up to 5 exponential-backoff retries | | |
+| Idempotency support on payout endpoints | Public: `X-Idempotency-Key` on wallets, quotes and transfers. Private: no idempotency keys on onramps or payouts; the adapters reuse the caller reference so a retry resolves the existing object instead of duplicating | | |
 | Sandbox availability | open | | |
-| Rate limits and quotas | Page limit max 200 on list endpoints; documented rate limits open | | |
-| Settlement reports and balance endpoints for reserves | `GET /v1/balance` reports available, reserved and pending-deposits per currency; the adapter reads the USD available balance | | |
+| Rate limits and quotas | Page limit max 200 on public list endpoints; private limits undocumented | | |
+| Settlement reports and balance endpoints for reserves | Public `GET /v1/balance` per currency; private `GET /api/v1/account/balance` reports the merchant USD balance, converted to NGN at the sell rate for NGN reserve checks | | |
 | Limits per user tier | open | | |
 | Licenses required in each launch country | open | | |
-| Capital controls and currency convertibility, including local currency restrictions | USD settlement only on the implemented path; local-currency corridors blocked until Yara Ramps launches | | |
-| FX provider: pair coverage, rate frequency, firm quote availability | Yara quotes carry the FX for non-USD payouts; AskVest `IFxRateProvider` remains the display and planning seam | | |
+| Capital controls and currency convertibility, including local currency restrictions | NGN deposits and payouts are live on the private API; GHS and other corridors unverified. USD settlement on the public path | | |
+| FX provider: pair coverage, rate frequency, firm quote availability | Public quotes carry FX for non-USD payouts; private `GET /api/rates` publishes NGN buy/sell with `expiresAt`. AskVest `IFxRateProvider` remains the display and planning seam | | |
 | FX liquidity, hedging options and exposure handling | open | | |
 | Data residency for payment and identity data | open | | |
 

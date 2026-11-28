@@ -315,6 +315,15 @@ Transition table:
 | `pending` | `ignored` | account reference maps to no user; stored for operators, acknowledged |
 | `credited` | `reversed` | provider reports a reversal; journal reverses up to the available balance, shortfall recorded, restriction placed |
 
+## Funding deposit intent (Funding)
+
+Some rails issue one-time payment details per exact amount instead of a standing instruction (for example a single-use virtual account). The intent row tracks that lifecycle; the deposit row created through the shared pipeline remains the money record. An intent closes when the provider reports any non-pending state; a `REVIEW_REQUIRED` or in-flight provider state keeps it open because funds are never released on uncertainty.
+
+| From | To | Trigger |
+|---|---|---|
+| - | `open` | user creates an intent; the provider issued payment details |
+| `open` | `closed` | provider reports a terminal deposit state (`completed`, `failed` or `reversed`) via polling or webhook |
+
 ## Conversion (Funding, Phase 12)
 
 A conversion quote is a one-time firm offer valid for 30 seconds. We are the counterparty: the quote applies the configured spread to the mid rate and a configured fee in the target asset, shows every number, and carries a terms hash. Execution posts one journal inside the ledger.

@@ -28,6 +28,16 @@ public sealed record FundingDepositPage(
     IReadOnlyList<FundingDepositItem> Items,
     string? NextCursor);
 
+/// <summary>
+/// A provider deposit intent: the user asked to fund a specific amount and
+/// the provider issued one-time payment details. Reference is the opaque
+/// caller-chosen key the provider echoes back on status and webhook events.
+/// </summary>
+public sealed record FundingDepositIntentResult(
+    string Reference,
+    string ProviderDepositId,
+    string InstructionJson);
+
 /// <summary>Provider answer to a beneficiary add; details never return.</summary>
 public sealed record FundingBeneficiaryResult(
     string ProviderReference,

@@ -64,6 +64,22 @@ public static class FundingEndpoints
             .WithSummary("One of the caller's funding deposits.")
             .WithTags("Real Funding");
 
+        real.MapPost("/funding/deposit-intents", CreateDepositIntentAsync)
+            .WithName("CreateFundingDepositIntent")
+            .WithSummary("Create a deposit intent for an exact amount on intent-based rails.")
+            .WithTags("Real Funding")
+            .WithMetadata(new RequiresIdempotencyAttribute());
+
+        real.MapGet("/funding/deposit-intents", ListDepositIntentsAsync)
+            .WithName("ListFundingDepositIntents")
+            .WithSummary("The caller's deposit intents, newest first.")
+            .WithTags("Real Funding");
+
+        real.MapGet("/funding/deposit-intents/{intentId:guid}", GetDepositIntentAsync)
+            .WithName("GetFundingDepositIntent")
+            .WithSummary("One of the caller's deposit intents.")
+            .WithTags("Real Funding");
+
         real.MapPost("/funding/conversions/quotes", CreateConversionQuoteAsync)
             .WithName("CreateFundingConversionQuote")
             .WithSummary("Create a firm internal currency conversion quote.")
@@ -162,6 +178,55 @@ public static class FundingEndpoints
             ? FundingResults.Error(result.Error!, httpContext)
             : FundingResults.Ok(
                 result.Value.Select(ToAccountResponse).ToArray(), "Accounts loaded.", httpContext);
+    }
+
+    private static async Task<IResult> CreateDepositIntentAsync(
+        CreateDepositIntentRequest request,
+        HttpContext httpContext,
+        FundingDepositIntentService intents,
+        CancellationToken cancellationToken)
+    {
+        if (!decimal.TryParse(
+                request.Amount,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var amount))
+        {
+            return FundingResults.Error(new Error(
+                ErrorCodes.ValidationFailed,
+                "Amount must be a decimal number.",
+                ErrorType.Validation), httpContext);
+        }
+
+        var result = await intents.CreateAsync(
+            CurrentUserId(httpContext), request.Currency ?? string.Empty, amount, cancellationToken);
+        return result.IsFailure
+            ? FundingResults.Error(result.Error!, httpContext)
+            : FundingResults.Ok(ToDepositIntentResponse(result.Value), "Deposit intent created.", httpContext);
+    }
+
+    private static async Task<IResult> ListDepositIntentsAsync(
+        HttpContext httpContext,
+        FundingDepositIntentService intents,
+        CancellationToken cancellationToken)
+    {
+        var result = await intents.ListAsync(CurrentUserId(httpContext), cancellationToken);
+        return result.IsFailure
+            ? FundingResults.Error(result.Error!, httpContext)
+            : FundingResults.Ok(
+                result.Value.Select(ToDepositIntentResponse).ToArray(), "Deposit intents loaded.", httpContext);
+    }
+
+    private static async Task<IResult> GetDepositIntentAsync(
+        Guid intentId,
+        HttpContext httpContext,
+        FundingDepositIntentService intents,
+        CancellationToken cancellationToken)
+    {
+        var result = await intents.GetAsync(CurrentUserId(httpContext), intentId, cancellationToken);
+        return result.IsFailure
+            ? FundingResults.Error(result.Error!, httpContext)
+            : FundingResults.Ok(ToDepositIntentResponse(result.Value), "Deposit intent loaded.", httpContext);
     }
 
     private static async Task<IResult> ListDepositsAsync(
@@ -581,6 +646,19 @@ public static class FundingEndpoints
             currency = account.Currency,
             instruction = JsonSerializer.Deserialize<JsonElement>(account.InstructionJson),
             createdAt = account.CreatedAt,
+        };
+
+    private static object ToDepositIntentResponse(FundingDepositIntent intent)
+        => new
+        {
+            id = intent.Id,
+            currency = intent.Currency,
+            amount = Money(intent.Amount),
+            state = intent.State,
+            detailCode = intent.DetailCode,
+            instruction = JsonSerializer.Deserialize<JsonElement>(intent.InstructionJson),
+            createdAt = intent.CreatedAt,
+            updatedAt = intent.UpdatedAt,
         };
 
     private static object ToDepositResponse(FundingDeposit deposit)

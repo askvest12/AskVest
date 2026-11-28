@@ -831,4 +831,38 @@ public sealed class FundingApiTests(PostgresFixture fixture) : IAsyncLifetime
             TestContext.Current.CancellationToken);
         ineligible.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task Deposit_Intents_Refuse_Providers_Without_The_Capability()
+    {
+        var client = Client();
+        var token = await RealReadyUserAsync(client);
+
+        // The fake provider has no intent capability; creation is refused.
+        var refused = await EnvelopeAsync(client,
+            ComplianceTestUsers.Post("/api/v1/real/funding/deposit-intents",
+                new { currency = "ZAR", amount = "10" },
+                $"intent-{Guid.CreateVersion7():N}").Auth(token),
+            HttpStatusCode.UnprocessableEntity);
+        refused.GetProperty("error").GetProperty("code").GetString().ShouldBe("funding.not_available");
+
+        // The caller's intent list is empty and an unknown id is not found.
+        var list = (await DataAsync(client,
+            ComplianceTestUsers.Get("/api/v1/real/funding/deposit-intents").Auth(token),
+            HttpStatusCode.OK)).GetProperty("data");
+        list.EnumerateArray().Count().ShouldBe(0);
+
+        var missing = await EnvelopeAsync(client,
+            ComplianceTestUsers.Get($"/api/v1/real/funding/deposit-intents/{Guid.CreateVersion7()}").Auth(token),
+            HttpStatusCode.NotFound);
+        missing.GetProperty("error").GetProperty("code").GetString().ShouldBe("resource.not_found");
+
+        // A malformed amount fails validation before any provider call.
+        var badAmount = await EnvelopeAsync(client,
+            ComplianceTestUsers.Post("/api/v1/real/funding/deposit-intents",
+                new { currency = "ZAR", amount = "not-a-number" },
+                $"intent-{Guid.CreateVersion7():N}").Auth(token),
+            HttpStatusCode.BadRequest);
+        badAmount.GetProperty("error").GetProperty("code").GetString().ShouldBe("validation.failed");
+    }
 }

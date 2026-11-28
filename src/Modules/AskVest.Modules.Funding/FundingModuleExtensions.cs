@@ -75,6 +75,12 @@ public static class FundingModuleExtensions
                         route.ApiKey,
                         route.BaseUrl,
                         route.WebhookSecret),
+                    "yara-ngn" => new YaraNgnFundingProvider(
+                        httpFactory.CreateClient(),
+                        route.Key,
+                        route.ApiKey,
+                        route.BaseUrl,
+                        route.WebhookSecret),
                     _ => throw new InvalidOperationException(
                         $"Funding provider adapter '{route.Adapter}' has no implementation."),
                 });
@@ -85,6 +91,7 @@ public static class FundingModuleExtensions
 
         services.AddScoped<FundingEventWriter>();
         services.AddScoped<FundingAccountService>();
+        services.AddScoped<FundingDepositIntentService>();
         services.AddScoped<FundingDepositService>();
         services.AddScoped<FundingWebhookService>();
         services.AddScoped<FundingConversionService>();

@@ -354,6 +354,90 @@ namespace AskVest.Modules.Funding.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AskVest.Modules.Funding.Persistence.Entities.FundingDepositIntent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(28,8)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("DetailCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("detail_code");
+
+                    b.Property<string>("InstructionJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("instruction_json");
+
+                    b.Property<string>("ProviderDepositId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("provider_deposit_id");
+
+                    b.Property<string>("ProviderKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider_key");
+
+                    b.Property<string>("ProviderReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("provider_reference");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_deposit_intents");
+
+                    b.HasIndex("ProviderReference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_deposit_intents_provider_reference");
+
+                    b.HasIndex("State", "UpdatedAt")
+                        .HasDatabaseName("ix_deposit_intents_state_updated_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_deposit_intents_user_id_created_at");
+
+                    b.ToTable("deposit_intents", "funding", t =>
+                        {
+                            t.HasCheckConstraint("ck_deposit_intents_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_deposit_intents_state", "state IN ('open', 'closed')");
+                        });
+                });
+
             modelBuilder.Entity("AskVest.Modules.Funding.Persistence.Entities.FundingEvent", b =>
                 {
                     b.Property<Guid>("Id")

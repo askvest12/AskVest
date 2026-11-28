@@ -142,9 +142,9 @@ public sealed class FundingOptions
                     "Funding:Providers entries require a Key.");
                 Check(provider.WebhookSecret is { Length: >= 32 },
                     $"Funding:Providers:{provider.Key} webhook secret must be at least 32 bytes.");
-                Check(provider.Adapter is "fake" or "yara",
-                    $"Funding:Providers:{provider.Key} adapter '{provider.Adapter}' has no implementation; only 'fake' and 'yara' exist.");
-                if (provider.Adapter == "yara")
+                Check(provider.Adapter is "fake" or "yara" or "yara-ngn",
+                    $"Funding:Providers:{provider.Key} adapter '{provider.Adapter}' has no implementation; only 'fake', 'yara' and 'yara-ngn' exist.");
+                if (provider.Adapter is "yara" or "yara-ngn")
                 {
                     Check(provider.ApiKey.Length >= 16,
                         $"Funding:Providers:{provider.Key} api key is required for the yara adapter.");
@@ -321,7 +321,7 @@ public sealed class FundingProviderOption
 {
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>Adapter key; "fake" and "yara" are implemented.</summary>
+    /// <summary>Adapter key; "fake", "yara" and "yara-ngn" are implemented.</summary>
     public string Adapter { get; set; } = string.Empty;
 
     /// <summary>Provider API key for real adapters; a secret, never logged.</summary>

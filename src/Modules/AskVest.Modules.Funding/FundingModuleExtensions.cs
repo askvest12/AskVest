@@ -39,6 +39,7 @@ public static class FundingModuleExtensions
             .Bind(configuration.GetSection(FundingOptions.SectionName))
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddHttpClient();
 
         services.AddDbContext<FundingDbContext>((IServiceProvider provider, DbContextOptionsBuilder options) =>
         {
@@ -55,19 +56,28 @@ public static class FundingModuleExtensions
             var options = provider.GetRequiredService<IOptions<FundingOptions>>().Value;
             var timeProvider = provider.GetRequiredService<TimeProvider>();
             var state = provider.GetRequiredService<FakeFundingState>();
+            var httpFactory = provider.GetRequiredService<IHttpClientFactory>();
             var providers = new List<IFundingProvider>();
             foreach (var route in options.Providers)
             {
-                providers.Add(route.Adapter == "fake"
-                    ? new FakeFundingProvider(
+                providers.Add(route.Adapter switch
+                {
+                    "fake" => new FakeFundingProvider(
                         route.Key,
                         route.WebhookSecret,
                         state,
                         timeProvider,
                         TimeSpan.FromSeconds(options.ProviderTimeoutSeconds),
-                        route.SettlementBalances)
-                    : throw new InvalidOperationException(
-                        $"Funding provider adapter '{route.Adapter}' has no implementation."));
+                        route.SettlementBalances),
+                    "yara" => new YaraFundingProvider(
+                        httpFactory.CreateClient(),
+                        route.Key,
+                        route.ApiKey,
+                        route.BaseUrl,
+                        route.WebhookSecret),
+                    _ => throw new InvalidOperationException(
+                        $"Funding provider adapter '{route.Adapter}' has no implementation."),
+                });
             }
 
             return new FundingProviderRegistry(providers);

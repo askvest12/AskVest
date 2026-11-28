@@ -236,27 +236,29 @@ Every real funding or FX adapter must satisfy, in addition to the general adapte
 
 Payment rails per country, FX coverage and licensing are open research. Record findings before selecting providers; these are launch blockers.
 
-| Question | Provider A | Provider B | Provider C |
+Provider A below records the Yara findings (developers.yara.cash, verified against their OpenAPI and docs during the adapter build). Payment rails per country, FX coverage and licensing remain open research for the remaining providers; these are launch blockers.
+
+| Question | Yara | Provider B | Provider C |
 |---|---|---|---|
-| Payment rails per country: bank transfer, virtual accounts, mobile money | | | |
-| Settlement time and finality rule per rail | | | |
-| Reversal, chargeback and return rules | | | |
-| Fee structure per rail and per payout | | | |
-| Payer name verification against the account holder | | | |
-| Beneficiary name enquiry and match reporting | | | |
-| Payout rails and speed per country | | | |
-| Whether the provider relies on our identity checks or runs its own KYC | | | |
-| Webhook signature scheme, retries and replay behavior | | | |
-| Idempotency support on payout endpoints | | | |
-| Sandbox availability | | | |
-| Rate limits and quotas | | | |
-| Settlement reports and balance endpoints for reserves | | | |
-| Limits per user tier | | | |
-| Licenses required in each launch country | | | |
-| Capital controls and currency convertibility, including local currency restrictions | | | |
-| FX provider: pair coverage, rate frequency, firm quote availability | | | |
-| FX liquidity, hedging options and exposure handling | | | |
-| Data residency for payment and identity data | | | |
+| Payment rails per country: bank transfer, virtual accounts, mobile money | USD ACH/wire/SWIFT virtual accounts and payouts; NGN/GHS bank payout rails documented; NGN/GHS fiat ramps announced but not live | | |
+| Settlement time and finality rule per rail | Crypto deposits credit the merchant USD balance on `CONFIRMED` status; transfer statuses move `RESERVED` to `SUCCEEDED`/`FAILED` | | |
+| Reversal, chargeback and return rules | open | | |
+| Fee structure per rail and per payout | Per-deposit `fee_usd` and `net_amount_usd` reported on each deposit; payout fees arrive on the quote (`POST /v1/transfers/quotes`) before the transfer is created | | |
+| Payer name verification against the account holder | Stablecoin deposits are bearer transfers with no payer identity; USD virtual-account deposits carry bank payer identity but need customer creation plus Tier-2 KYC/KYB | | |
+| Beneficiary name enquiry and match reporting | No recipient API: recipients are whitelisted in the Yara dashboard only, so `nameMatch` cannot be verified through the API; the adapter reports it as matched for a valid recipient id | | |
+| Payout rails and speed per country | USD payouts to US ACH/wire or SWIFT accounts funded from the merchant USD balance; NGN/GHS payouts funded by balance, NGN bank transfer or crypto deposit | | |
+| Whether the provider relies on our identity checks or runs its own KYC | Provider runs KYC/KYB for customers and virtual accounts (BVN-based); the adapter path uses only merchant-level operations | | |
+| Webhook signature scheme, retries and replay behavior | `X-Yara-Signature` header is HMAC-SHA256 hex of the raw body with the webhook secret; events carry unique ids for dedupe | | |
+| Idempotency support on payout endpoints | `X-Idempotency-Key` header on wallet creation, quotes and transfers; quote and transfer use derived keys so a retried payout cannot double-send | | |
+| Sandbox availability | open | | |
+| Rate limits and quotas | Page limit max 200 on list endpoints; documented rate limits open | | |
+| Settlement reports and balance endpoints for reserves | `GET /v1/balance` reports available, reserved and pending-deposits per currency; the adapter reads the USD available balance | | |
+| Limits per user tier | open | | |
+| Licenses required in each launch country | open | | |
+| Capital controls and currency convertibility, including local currency restrictions | USD settlement only on the implemented path; local-currency corridors blocked until Yara Ramps launches | | |
+| FX provider: pair coverage, rate frequency, firm quote availability | Yara quotes carry the FX for non-USD payouts; AskVest `IFxRateProvider` remains the display and planning seam | | |
+| FX liquidity, hedging options and exposure handling | open | | |
+| Data residency for payment and identity data | open | | |
 
 ## Exit plan requirements (any real custody provider)
 

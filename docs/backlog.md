@@ -32,5 +32,5 @@
 - Wallets: non-EVM custody adapters (Solana, Tron, Bitcoin) once Privy sandbox verification proves the EVM path.
 - Wallets: Privy GetHoldingsAsync scans wallets sequentially; batch or paginate before wallet counts make the reserves check slow.
 - Funding: Privy fiat deposits and payouts via Bridge for the USD corridor; Nigerian local-currency coverage through Bridge is unverified (ADR 0022).
-- Funding: Yara ramp adapter for NGN/GHS on-ramp once Yara Ramps launches; Yara payouts to whitelisted NGN/GHS bank recipients are the near-term off-ramp candidate.
+- Funding: Yara adapter ships USD-only rails (stablecoin deposits to USD, USD balance payouts to ops-whitelisted recipients). Still open: NGN/GHS on-ramp when Yara Ramps launches, a recipients API or ops tooling for beneficiary onboarding, customer KYC for virtual accounts, and webhook-secret rotation.
 - Funding: cards and hosted payment pages, hedging for conversion exposure, USD treasury reserves tracking, stablecoin external withdrawals, tiered limits, statements and receipts, notifications for deposits and payouts, operator endpoints (Phase 15 builds them on the contract).

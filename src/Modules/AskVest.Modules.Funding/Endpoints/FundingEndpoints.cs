@@ -511,7 +511,7 @@ public static class FundingEndpoints
         }
 
         var headers = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in new[] { "X-Webhook-Timestamp", "X-Webhook-Signature" })
+        foreach (var name in new[] { "X-Webhook-Timestamp", "X-Webhook-Signature", "X-Yara-Signature" })
         {
             if (request.Headers.TryGetValue(name, out var value))
             {

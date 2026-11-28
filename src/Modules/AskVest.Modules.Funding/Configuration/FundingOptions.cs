@@ -142,8 +142,17 @@ public sealed class FundingOptions
                     "Funding:Providers entries require a Key.");
                 Check(provider.WebhookSecret is { Length: >= 32 },
                     $"Funding:Providers:{provider.Key} webhook secret must be at least 32 bytes.");
-                Check(provider.Adapter is "fake",
-                    $"Funding:Providers:{provider.Key} adapter '{provider.Adapter}' has no implementation; only 'fake' exists.");
+                Check(provider.Adapter is "fake" or "yara",
+                    $"Funding:Providers:{provider.Key} adapter '{provider.Adapter}' has no implementation; only 'fake' and 'yara' exist.");
+                if (provider.Adapter == "yara")
+                {
+                    Check(provider.ApiKey.Length >= 16,
+                        $"Funding:Providers:{provider.Key} api key is required for the yara adapter.");
+                    Check(provider.BaseUrl.IsAbsoluteUri
+                        && (provider.BaseUrl.Scheme == Uri.UriSchemeHttps
+                            || provider.BaseUrl.Scheme == Uri.UriSchemeHttp),
+                        $"Funding:Providers:{provider.Key} base url must be an absolute http or https URL.");
+                }
                 Check(providers.Add(provider.Key),
                     $"Funding:Providers has a duplicate key '{provider.Key}'.");
             }
@@ -312,8 +321,14 @@ public sealed class FundingProviderOption
 {
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>Adapter key; only "fake" exists until real adapters land.</summary>
+    /// <summary>Adapter key; "fake" and "yara" are implemented.</summary>
     public string Adapter { get; set; } = string.Empty;
+
+    /// <summary>Provider API key for real adapters; a secret, never logged.</summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>Provider API base URL; real adapters only.</summary>
+    public Uri BaseUrl { get; set; } = new("https://api.yara.cash");
 
     /// <summary>HMAC secret for webhook signature verification.</summary>
     public string WebhookSecret { get; set; } = string.Empty;

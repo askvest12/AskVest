@@ -8,6 +8,7 @@ internal sealed class FakeMarketDataProvider : IMarketDataProvider
     private static readonly TimeSpan Interval15m = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan Interval1h = TimeSpan.FromHours(1);
     private static readonly TimeSpan Interval1d = TimeSpan.FromDays(1);
+    private static readonly TimeSpan Interval1wk = TimeSpan.FromDays(7);
 
     private readonly FakeProviderOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -25,7 +26,7 @@ internal sealed class FakeMarketDataProvider : IMarketDataProvider
     public MarketDataCapabilities Capabilities => new(
         DelayMinutes: _scenario == "delayed" ? _options.DelayMinutes : 0,
         MaxBatchSize: 200,
-        SupportedIntervals: new HashSet<string>(StringComparer.Ordinal) { "15m", "1h", "1d" },
+        SupportedIntervals: new HashSet<string>(StringComparer.Ordinal) { "15m", "1h", "1d", "1wk" },
         ReportsSession: true);
 
     public string Scenario
@@ -71,7 +72,7 @@ internal sealed class FakeMarketDataProvider : IMarketDataProvider
                             _options.Currency,
                             nowUnknown,
                             sessionUnknown,
-                            null))
+                            BasePrice(symbol)))
                         .ToList();
                     return Task.FromResult(new ProviderQuotesResult(
                         ProviderOutcome.Succeeded,
@@ -90,7 +91,7 @@ internal sealed class FakeMarketDataProvider : IMarketDataProvider
                 _options.Currency,
                 now,
                 session,
-                scenario == "closed" ? BasePrice(symbol) : null))
+                BasePrice(symbol)))
             .ToList();
         return Task.FromResult(new ProviderQuotesResult(ProviderOutcome.Succeeded, null, quotes, []));
     }
@@ -189,6 +190,7 @@ internal sealed class FakeMarketDataProvider : IMarketDataProvider
         "15m" => Interval15m,
         "1h" => Interval1h,
         "1d" => Interval1d,
+        "1wk" => Interval1wk,
         _ => throw new ArgumentOutOfRangeException(nameof(interval), interval, "Unsupported candle interval."),
     };
 

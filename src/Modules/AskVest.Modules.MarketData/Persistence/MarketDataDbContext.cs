@@ -66,7 +66,7 @@ public class MarketDataDbContext(DbContextOptions<MarketDataDbContext> options) 
                 "subject_type = 'instrument'"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_candles_interval",
-                "interval IN ('15m', '1h', '1d')"));
+                "interval IN ('15m', '1h', '1d', '1wk')"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_candles_ohlc",
                 "open > 0 AND high > 0 AND low > 0 AND close > 0"));

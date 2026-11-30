@@ -94,7 +94,7 @@ namespace AskVest.Modules.MarketData.Migrations
                         {
                             t.HasCheckConstraint("ck_candles_high_low", "high >= low");
 
-                            t.HasCheckConstraint("ck_candles_interval", "interval IN ('15m', '1h', '1d')");
+                            t.HasCheckConstraint("ck_candles_interval", "interval IN ('15m', '1h', '1d', '1wk')");
 
                             t.HasCheckConstraint("ck_candles_ohlc", "open > 0 AND high > 0 AND low > 0 AND close > 0");
 

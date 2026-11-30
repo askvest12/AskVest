@@ -24,6 +24,7 @@ internal sealed class CandleService(
     private static readonly TimeSpan Interval15m = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan Interval1h = TimeSpan.FromHours(1);
     private static readonly TimeSpan Interval1d = TimeSpan.FromDays(1);
+    private static readonly TimeSpan Interval1wk = TimeSpan.FromDays(7);
 
     public async Task<Result<CandleResponse>> GetCandlesAsync(
         string instrumentId,
@@ -315,6 +316,7 @@ internal sealed class CandleService(
         "15m" => Interval15m,
         "1h" => Interval1h,
         "1d" => Interval1d,
+        "1wk" => Interval1wk,
         _ => TimeSpan.Zero,
     };
 

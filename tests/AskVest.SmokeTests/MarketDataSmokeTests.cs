@@ -391,4 +391,149 @@ public sealed class MarketDataSmokeTests
             }
         }
     }
+
+    [Fact]
+    public async Task MarketData_Discovery_Journey_Search_Popular_Explore_History_And_Stream()
+    {
+        using var client = Client();
+        using var mailpit = Mailpit();
+        var email = $"smoke-mdd-{Guid.CreateVersion7():N}@example.com";
+        var token = await SignupVerifiedAsync(client, mailpit, email);
+
+        // Wait for stored live prices so every surface agrees on the same quote.
+        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
+        JsonElement live = default;
+        while (TimeProvider.System.GetUtcNow() < deadline)
+        {
+            live = PriceItem(await PricesAsync(client, token, "sample-aapl"), "sample-aapl");
+            if (live.GetProperty("label").GetString() == "live")
+            {
+                break;
+            }
+
+            await Task.Delay(1000, TestContext.Current.CancellationToken);
+        }
+
+        AssertLive(live);
+        var expectedPrice = live.GetProperty("price").GetString()!;
+        var expectedChange = live.GetProperty("dailyChangePercent").GetString();
+        expectedChange.ShouldNotBeNullOrWhiteSpace();
+
+        // Search ranks the exact symbol first and carries the same price.
+        var search = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/search?q=SAPL", null, token)));
+        var first = search.EnumerateArray().First();
+        first.GetProperty("symbol").GetString().ShouldBe("SAPL");
+        first.GetProperty("instrumentId").GetString().ShouldBe("sample-aapl");
+        first.GetProperty("watched").GetBoolean().ShouldBeFalse();
+        first.GetProperty("price").GetProperty("price").GetString().ShouldBe(expectedPrice);
+        first.GetProperty("price").GetProperty("dailyChangePercent").GetString().ShouldBe(expectedChange);
+
+        // Popular follows the configured order and reports the same price.
+        var popular = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/popular", null, token)));
+        var popularItems = popular.EnumerateArray().ToList();
+        popularItems.ShouldNotBeEmpty();
+        popularItems[0].GetProperty("instrumentId").GetString().ShouldBe("sample-aapl");
+        popularItems[0].GetProperty("price").GetProperty("price").GetString().ShouldBe(expectedPrice);
+
+        // Explore paginates and filters without losing price agreement.
+        var explore = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore?limit=2", null, token)));
+        explore.GetProperty("hasMore").GetBoolean().ShouldBeTrue();
+        var cursor = explore.GetProperty("nextCursor").GetString();
+        cursor.ShouldNotBeNullOrWhiteSpace();
+        var page2 = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, $"/api/v1/marketdata/explore?limit=2&cursor={Uri.EscapeDataString(cursor!)}", null, token)));
+        var symbols1 = explore.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("symbol").GetString()).ToList();
+        var symbols2 = page2.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("symbol").GetString()).ToList();
+        symbols1.Intersect(symbols2).ShouldBeEmpty();
+
+        var etfOnly = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore?kind=etf", null, token)));
+        etfOnly.GetProperty("items").EnumerateArray().ShouldAllBe(i =>
+            i.GetProperty("kind").GetString() == "etf");
+
+        var badFilter = await SendWithStatusAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore?tokenized=maybe", null, token));
+        badFilter.Status.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Categories and top movers expose the daily change fields.
+        var categories = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore/categories", null, token)));
+        categories.GetProperty("kinds").EnumerateArray().ShouldNotBeEmpty();
+
+        var movers = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore/top-movers?direction=gainers", null, token)));
+        var moverItems = movers.EnumerateArray().ToList();
+        moverItems.ShouldNotBeEmpty();
+        moverItems[0].GetProperty("price").GetProperty("dailyChangePercent").ValueKind.ShouldBe(JsonValueKind.String);
+
+        var badDirection = await SendWithStatusAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/explore/top-movers?direction=sideways", null, token));
+        badDirection.Status.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Market status reports configured exchanges.
+        var status = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/status", null, token)));
+        var nasdaq = status.EnumerateArray().Single(e => e.GetProperty("exchange").GetString() == "NASDAQ");
+        nasdaq.GetProperty("status").GetString().ShouldBeOneOf("open", "closed");
+
+        // Every history range returns ordered points; sparkline stays small.
+        foreach (var (range, interval) in new[] { ("1d", "15m"), ("1w", "1h"), ("1m", "1d"), ("3m", "1d"), ("1y", "1wk"), ("all", "1wk") })
+        {
+            var history = RequireData(await SendJsonAsync(client, Request(
+                HttpMethod.Get, $"/api/v1/marketdata/instruments/sample-aapl/history?range={range}", null, token)));
+            history.GetProperty("interval").GetString().ShouldBe(interval);
+            var points = history.GetProperty("points").EnumerateArray().ToList();
+            points.ShouldNotBeEmpty();
+            points.Select(p => p.GetProperty("openTime").GetString()).ShouldBeInOrder();
+        }
+
+        var sparkline = RequireData(await SendJsonAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/instruments/sample-aapl/history?range=1y&sparkline=true", null, token)));
+        sparkline.GetProperty("sparkline").GetBoolean().ShouldBeTrue();
+        sparkline.GetProperty("points").EnumerateArray().Count().ShouldBeLessThanOrEqualTo(40);
+
+        var badRange = await SendWithStatusAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/instruments/sample-aapl/history?range=5y", null, token));
+        badRange.Status.ShouldBe(HttpStatusCode.BadRequest);
+
+        // The stream rejects unknown symbols and pushes the same price.
+        var badStream = await SendWithStatusAsync(client, Request(
+            HttpMethod.Get, "/api/v1/marketdata/stream?symbols=instr-nope", null, token));
+        badStream.Status.ShouldBe(HttpStatusCode.BadRequest);
+
+        using var streamResponse = await client.SendAsync(Request(
+            HttpMethod.Get, "/api/v1/marketdata/stream?symbols=sample-aapl", null, token),
+            HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+        streamResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        streamResponse.Content.Headers.ContentType!.MediaType.ShouldBe("text/event-stream");
+        using var stream = await streamResponse.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+        var buffer = new byte[16384];
+        var read = 0;
+        var streamDeadline = TimeProvider.System.GetUtcNow().AddSeconds(15);
+        string text;
+        while (TimeProvider.System.GetUtcNow() < streamDeadline)
+        {
+            var chunk = await stream.ReadAsync(buffer.AsMemory(read), TestContext.Current.CancellationToken);
+            if (chunk == 0)
+            {
+                break;
+            }
+
+            read += chunk;
+            text = System.Text.Encoding.UTF8.GetString(buffer, 0, read);
+            if (text.Contains("event: prices", StringComparison.Ordinal))
+            {
+                text.ShouldContain("sample-aapl");
+                text.ShouldContain(expectedPrice);
+                return;
+            }
+        }
+
+        throw new TimeoutException("The price stream never emitted a prices event.");
+    }
 }

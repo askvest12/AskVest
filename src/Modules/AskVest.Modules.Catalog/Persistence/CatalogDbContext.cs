@@ -84,7 +84,7 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
             entity.HasIndex(instrument => instrument.Status);
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_instruments_kind",
-                "kind IN ('stock', 'etf')"));
+                "kind IN ('stock', 'etf', 'tbill')"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_instruments_status",
                 "status IN ('active', 'delisted')"));

@@ -230,7 +230,7 @@ namespace AskVest.Modules.Catalog.Migrations
 
                     b.ToTable("instruments", "catalog", t =>
                         {
-                            t.HasCheckConstraint("ck_instruments_kind", "kind IN ('stock', 'etf')");
+                            t.HasCheckConstraint("ck_instruments_kind", "kind IN ('stock', 'etf', 'tbill')");
 
                             t.HasCheckConstraint("ck_instruments_status", "status IN ('active', 'delisted')");
                         });

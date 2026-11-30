@@ -34,6 +34,22 @@ public sealed class OnboardingRequestValidator : AbstractValidator<OnboardingReq
     }
 }
 
+public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequest>
+{
+    private static readonly string[] _modeValues = ["practice", "real"];
+
+    public UpdateProfileRequestValidator()
+    {
+        RuleFor(x => x.FullName).MaximumLength(120);
+        RuleFor(x => x.FirstName).MaximumLength(60);
+        RuleFor(x => x.LastName).MaximumLength(60);
+        RuleFor(x => x.BaseCurrency).Matches("^[A-Za-z]{3}$")
+            .When(x => x.BaseCurrency is not null);
+        RuleFor(x => x.PreferredMode).Must(value => value is null || _modeValues.Contains(value))
+            .WithMessage("PreferredMode must be one of: practice, real.");
+    }
+}
+
 public sealed class VerifyEmailRequestValidator : AbstractValidator<VerifyEmailRequest>
 {
     public VerifyEmailRequestValidator()

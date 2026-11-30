@@ -17,6 +17,30 @@ public static class AccountEndpoints
             .WithTags("Account")
             .WithMetadata(new AllowPendingDeletionAttribute());
 
+        group.MapPut("/account/me", UpdateMeAsync)
+            .WithName("UpdateMe")
+            .WithSummary("Update the authenticated account profile preferences.")
+            .WithTags("Account")
+            .WithMetadata(new AllowPendingDeletionAttribute(), new IdempotencyExemptAttribute());
+
+        group.MapPut("/account/me/avatar", SetAvatarAsync)
+            .WithName("SetAvatar")
+            .WithSummary("Set the account avatar from a PNG, JPEG or WebP image body.")
+            .WithTags("Account")
+            .WithMetadata(new AllowPendingDeletionAttribute(), new IdempotencyExemptAttribute());
+
+        group.MapGet("/account/me/avatar", GetAvatarAsync)
+            .WithName("GetAvatar")
+            .WithSummary("Download the account avatar image.")
+            .WithTags("Account")
+            .WithMetadata(new AllowPendingDeletionAttribute());
+
+        group.MapDelete("/account/me/avatar", RemoveAvatarAsync)
+            .WithName("RemoveAvatar")
+            .WithSummary("Remove the account avatar.")
+            .WithTags("Account")
+            .WithMetadata(new AllowPendingDeletionAttribute(), new IdempotencyExemptAttribute());
+
         group.MapGet("/account/sessions", ListSessionsAsync)
             .WithName("ListSessions")
             .WithSummary("List the caller's active sessions.")
@@ -224,6 +248,117 @@ public static class AccountEndpoints
             new { items = page.Items, nextCursor = page.NextCursor, hasMore = page.HasMore, limit = page.Limit },
             "Security history loaded.",
             httpContext);
+    }
+
+    private static async Task<IResult> UpdateMeAsync(
+        UpdateProfileRequest request,
+        HttpContext httpContext,
+        ProfileService profileService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(httpContext, out var userId, out _))
+        {
+            return Unauthorized(httpContext);
+        }
+
+        var result = await profileService.UpdateAsync(
+            userId, request,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            httpContext.Request.Headers.UserAgent.ToString(),
+            httpContext.TraceIdentifier,
+            cancellationToken);
+        return IdentityResults.FromResult(result, httpContext, "Profile updated.");
+    }
+
+    private static async Task<IResult> SetAvatarAsync(
+        HttpContext httpContext,
+        ProfileService profileService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(httpContext, out var userId, out _))
+        {
+            return Unauthorized(httpContext);
+        }
+
+        if (httpContext.Request.ContentLength > ProfileService.MaxAvatarBytes)
+        {
+            return IdentityResults.Error(
+                new Error(ErrorCodes.RequestTooLarge, "The request body is too large.", ErrorType.Validation),
+                httpContext,
+                statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
+
+        var content = await ReadAvatarBodyAsync(httpContext.Request, cancellationToken);
+        if (content is null)
+        {
+            return IdentityResults.Error(
+                new Error(ErrorCodes.RequestTooLarge, "The request body is too large.", ErrorType.Validation),
+                httpContext,
+                statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
+
+        var result = await profileService.SetAvatarAsync(
+            userId,
+            httpContext.Request.ContentType,
+            content,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            httpContext.Request.Headers.UserAgent.ToString(),
+            httpContext.TraceIdentifier,
+            cancellationToken);
+        return IdentityResults.FromResult(result, httpContext, "Avatar updated.");
+    }
+
+    private static async Task<IResult> GetAvatarAsync(
+        HttpContext httpContext,
+        ProfileService profileService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(httpContext, out var userId, out _))
+        {
+            return Unauthorized(httpContext);
+        }
+
+        var result = await profileService.GetAvatarAsync(userId, cancellationToken);
+        return result.IsFailure
+            ? IdentityResults.Error(result.Error!, httpContext)
+            : Results.File(result.Value.Content, result.Value.ContentType);
+    }
+
+    private static async Task<IResult> RemoveAvatarAsync(
+        HttpContext httpContext,
+        ProfileService profileService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(httpContext, out var userId, out _))
+        {
+            return Unauthorized(httpContext);
+        }
+
+        var result = await profileService.RemoveAvatarAsync(
+            userId,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            httpContext.Request.Headers.UserAgent.ToString(),
+            httpContext.TraceIdentifier,
+            cancellationToken);
+        return IdentityResults.FromResult(result, httpContext, "Avatar removed.");
+    }
+
+    private static async Task<byte[]?> ReadAvatarBodyAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > ProfileService.MaxAvatarBytes)
+            {
+                return null;
+            }
+
+            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
+        }
+
+        return buffer.ToArray();
     }
 
     private static bool TryGetIdentity(HttpContext httpContext, out Guid userId, out Guid sessionId)

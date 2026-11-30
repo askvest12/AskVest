@@ -40,6 +40,14 @@ public sealed class AccountAnonymizationService(
     {
         var placeholder = $"deleted-{user.Id:N}@anonymized.invalid";
         user.NormalizedEmail = placeholder;
+        user.FullName = null;
+        user.FirstName = null;
+        user.LastName = null;
+        user.HideBalance = false;
+        user.BaseCurrency = "USD";
+        user.PreferredMode = null;
+        user.AvatarContent = null;
+        user.AvatarContentType = null;
         user.EmailVerifiedAt = null;
         user.PasswordHash = string.Empty;
         user.PasswordPepperVersion = 0;
@@ -71,6 +79,10 @@ public sealed class AccountAnonymizationService(
             .Where(d => d.UserId == user.Id)
             .ToListAsync(cancellationToken);
         db.Devices.RemoveRange(devices);
+        var onboarding = await db.OnboardingProfiles
+            .Where(p => p.UserId == user.Id)
+            .ToListAsync(cancellationToken);
+        db.OnboardingProfiles.RemoveRange(onboarding);
 
         await db.SaveChangesAsync(cancellationToken);
 

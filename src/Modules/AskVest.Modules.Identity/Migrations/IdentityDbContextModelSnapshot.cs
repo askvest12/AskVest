@@ -335,7 +335,7 @@ namespace AskVest.Modules.Identity.Migrations
 
                     b.ToTable("security_events", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_security_events_event_type", "event_type IN ('SignUp', 'EmailVerified', 'LoginSucceeded', 'LoginFailed', 'LoginThrottled', 'DeviceVerificationRequested', 'DeviceTrusted', 'RefreshRotated', 'RefreshReuseDetected', 'SessionRevoked', 'AllSessionsRevoked', 'PasswordChanged', 'PasswordReset', 'PinSet', 'PinChanged', 'PinReset', 'PinFailed', 'PinLocked', 'StepUpGranted', 'StepUpConsumed', 'PhoneAdded', 'PhoneVerified', 'DeletionRequested', 'DeletionCancelled', 'AccountAnonymized')");
+                            t.HasCheckConstraint("ck_security_events_event_type", "event_type IN ('SignUp', 'EmailVerified', 'LoginSucceeded', 'LoginFailed', 'LoginThrottled', 'DeviceVerificationRequested', 'DeviceTrusted', 'RefreshRotated', 'RefreshReuseDetected', 'SessionRevoked', 'AllSessionsRevoked', 'PasswordChanged', 'PasswordReset', 'PinSet', 'PinChanged', 'PinReset', 'PinFailed', 'PinLocked', 'StepUpGranted', 'StepUpConsumed', 'PhoneAdded', 'PhoneVerified', 'DeletionRequested', 'DeletionCancelled', 'AccountAnonymized', 'ProfileUpdated')");
                         });
                 });
 
@@ -469,6 +469,21 @@ namespace AskVest.Modules.Identity.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<byte[]>("AvatarContent")
+                        .HasColumnType("bytea")
+                        .HasColumnName("avatar_content");
+
+                    b.Property<string>("AvatarContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("avatar_content_type");
+
+                    b.Property<string>("BaseCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("base_currency");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -485,14 +500,28 @@ namespace AskVest.Modules.Identity.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("email_verified_at");
 
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("first_name");
+
                     b.Property<string>("FullName")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("full_name");
 
+                    b.Property<bool>("HideBalance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hide_balance");
+
                     b.Property<DateTimeOffset?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("last_name");
 
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
@@ -537,6 +566,11 @@ namespace AskVest.Modules.Identity.Migrations
                     b.Property<DateTimeOffset?>("PinSetAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pin_set_at");
+
+                    b.Property<string>("PreferredMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("preferred_mode");
 
                     b.Property<string>("Status")
                         .IsRequired()

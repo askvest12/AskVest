@@ -7,6 +7,13 @@ public sealed class UserAccount
     public Guid Id { get; set; }
     public string NormalizedEmail { get; set; } = string.Empty;
     public string? FullName { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public bool HideBalance { get; set; }
+    public string BaseCurrency { get; set; } = "USD";
+    public string? PreferredMode { get; set; }
+    public byte[]? AvatarContent { get; set; }
+    public string? AvatarContentType { get; set; }
     public DateTimeOffset? EmailVerifiedAt { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public int PasswordPepperVersion { get; set; }

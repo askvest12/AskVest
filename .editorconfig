@@ -283,3 +283,11 @@ dotnet_diagnostic.CA5350.severity = none
 [src/Modules/AskVest.Modules.Catalog/Persistence/Entities/*.cs]
 dotnet_diagnostic.CA1002.severity = none
 dotnet_diagnostic.CA2227.severity = none
+
+# EF Core maps avatar bytes to a bytea column; the array is the storage type.
+[src/Modules/AskVest.Modules.Identity/Persistence/Entities/UserAccount.cs]
+dotnet_diagnostic.CA1819.severity = none
+
+# Avatar bytes cross the service boundary as a byte array; callers never mutate it.
+[src/Modules/AskVest.Modules.Identity/Services/ProfileService.cs]
+dotnet_diagnostic.CA1819.severity = none

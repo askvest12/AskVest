@@ -299,6 +299,12 @@ public sealed class SecurityEventCoverageApiTests(PostgresFixture fixture) : IAs
             code = phoneCode,
         }, accessA3));
 
+        await SendJsonAsync(authedA, new HttpRequestMessage(
+            HttpMethod.Put, new Uri("/api/v1/account/me", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new { fullName = "Coverage User" }),
+        });
+
         var throttleEmail = NewEmail();
         await SendJsonAsync(client, Post("/api/v1/auth/sign-up", new { email = throttleEmail, password = GoodPassword }));
         var throttleCode = await WaitForCodeAsync(throttleEmail);

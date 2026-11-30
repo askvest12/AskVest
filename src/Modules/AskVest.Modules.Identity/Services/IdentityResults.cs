@@ -43,9 +43,9 @@ internal static class IdentityResults
         return Error(result.Error!, httpContext);
     }
 
-    public static IResult Error(Error error, HttpContext httpContext, TimeSpan? retryAfter = null)
+    public static IResult Error(Error error, HttpContext httpContext, TimeSpan? retryAfter = null, int? statusCode = null)
     {
-        var status = StatusFor(error.Type);
+        var status = statusCode ?? StatusFor(error.Type);
         var payload = new
         {
             success = false,

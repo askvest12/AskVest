@@ -409,10 +409,10 @@ public sealed class PracticeOrderTests(PostgresFixture fixture) : IAsyncLifetime
 
         var scope = _provider.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<PracticeOrderService>();
-        var page1 = await service.ListAsync(userId, null, 2, null, TestContext.Current.CancellationToken);
-        var page2 = await service.ListAsync(userId, null, 2, page1.Value!.NextCursor, TestContext.Current.CancellationToken);
-        var page3 = await service.ListAsync(userId, null, 2, page2.Value!.NextCursor, TestContext.Current.CancellationToken);
-        var filtered = await service.ListAsync(userId, "filled", 10, null, TestContext.Current.CancellationToken);
+        var page1 = await service.ListAsync(userId, null, null, null, null, 2, null, TestContext.Current.CancellationToken);
+        var page2 = await service.ListAsync(userId, null, null, null, null, 2, page1.Value!.NextCursor, TestContext.Current.CancellationToken);
+        var page3 = await service.ListAsync(userId, null, null, null, null, 2, page2.Value!.NextCursor, TestContext.Current.CancellationToken);
+        var filtered = await service.ListAsync(userId, "filled", null, null, null, 10, null, TestContext.Current.CancellationToken);
         var missing = await service.GetAsync(userId, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
         var otherRows = await Database.QueryAsync(
             fixture.OwnerConnectionString,

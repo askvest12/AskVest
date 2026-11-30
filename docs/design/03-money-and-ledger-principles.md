@@ -273,6 +273,8 @@ held and sets `hasInconsistency` with an error log carrying ids only.
 
 Practice asset codes start with `P.` (for example `P.NVDA`) and are registered lazily on first use with kind `token` and scale 6. The prefix is reserved: the Catalog importer refuses any real token ledger asset code starting with `P.` so practice value can never collide with a real asset. Practice prices arrive in USD; `Practice:CreditsPerUsd` (default 1) converts them to credits, so one credit equals one USD unless configured otherwise.
 
+Practice order-level reads (positions, realized gain on a sell) replay the user's filled `practice_orders` since the latest `practice.reset` event with the same weighted average cost method, so the order surface and the ledger-derived portfolio always agree.
+
 ## Posting transaction
 
 ```mermaid

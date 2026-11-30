@@ -32,6 +32,8 @@ public sealed class PracticeOrder
 
     public decimal? Fee { get; set; }
 
+    public decimal? RealizedGain { get; set; }
+
     public DateTimeOffset? PriceAsOf { get; set; }
 
     public string? PriceLabel { get; set; }

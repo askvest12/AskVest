@@ -70,6 +70,7 @@ public class PracticeDbContext(DbContextOptions<PracticeDbContext> options) : Db
             entity.Property(order => order.FillPrice).HasPrecision(38, 18);
             entity.Property(order => order.CashAmount).HasPrecision(38, 18);
             entity.Property(order => order.Fee).HasPrecision(38, 18);
+            entity.Property(order => order.RealizedGain).HasPrecision(38, 18);
             entity.Property(order => order.PriceLabel).HasMaxLength(16);
             entity.Property(order => order.PriceSession).HasMaxLength(16);
             entity.Property(order => order.IdempotencyKey).HasMaxLength(128).IsRequired();

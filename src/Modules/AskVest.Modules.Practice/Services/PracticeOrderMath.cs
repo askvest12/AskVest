@@ -10,11 +10,13 @@ internal static class PracticeOrderMath
     public static PracticeBuyComputation ComputeBuy(
         decimal amount,
         decimal price,
+        decimal creditsPerUsd,
         int quantityScale,
         int feeBasisPoints)
     {
-        var quantity = PracticeRounding.RoundQuantity(amount / price, quantityScale);
-        var cost = PracticeRounding.RoundMoney(quantity * price);
+        var creditsPerUnit = price * creditsPerUsd;
+        var quantity = PracticeRounding.RoundQuantity(amount / creditsPerUnit, quantityScale);
+        var cost = PracticeRounding.RoundMoney(quantity * creditsPerUnit);
         var fee = PracticeRounding.RoundMoney(cost * feeBasisPoints / 10000m);
         return new PracticeBuyComputation(quantity, cost, fee);
     }
@@ -22,9 +24,10 @@ internal static class PracticeOrderMath
     public static PracticeSellComputation ComputeSell(
         decimal quantity,
         decimal price,
+        decimal creditsPerUsd,
         int feeBasisPoints)
     {
-        var proceeds = PracticeRounding.RoundMoney(quantity * price);
+        var proceeds = PracticeRounding.RoundMoney(quantity * price * creditsPerUsd);
         var fee = PracticeRounding.RoundMoney(proceeds * feeBasisPoints / 10000m);
         return new PracticeSellComputation(proceeds, fee);
     }

@@ -147,7 +147,7 @@ public sealed class PracticeOrderTests(PostgresFixture fixture) : IAsyncLifetime
         order.Fee.ShouldBe(0m);
         order.FillJournalId.ShouldNotBeNull();
 
-        var expected = PracticeOrderMath.ComputeBuy(1000m, price.Price!.Value, 6, 0);
+        var expected = PracticeOrderMath.ComputeBuy(1000m, price.Price!.Value, 1m, 6, 0);
         order.FilledQuantity.ShouldBe(expected.Quantity);
         order.CashAmount.ShouldBe(expected.Cost);
 

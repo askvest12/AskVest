@@ -8,6 +8,8 @@ public sealed class PracticeOptions
 
     public decimal StartingCredits { get; set; } = 10000m;
 
+    public decimal CreditsPerUsd { get; set; } = 1m;
+
     public int FeeBasisPoints { get; set; }
 
     public int QuantityScale { get; set; } = 6;
@@ -40,6 +42,7 @@ public sealed class PracticeOptions
             }
 
             Check(options.StartingCredits > 0m, "Practice:StartingCredits must be positive.");
+            Check(options.CreditsPerUsd > 0m, "Practice:CreditsPerUsd must be positive.");
             Check(options.FeeBasisPoints >= 0, "Practice:FeeBasisPoints must not be negative.");
             Check(options.QuantityScale is >= 0 and <= 18, "Practice:QuantityScale must be between 0 and 18.");
             Check(options.MinOrderAmount > 0m, "Practice:MinOrderAmount must be positive.");

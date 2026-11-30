@@ -321,7 +321,8 @@ internal sealed class PracticeOrderService(
         }
 
         var computation = PracticeOrderMath.ComputeBuy(
-            amount, price.Price!.Value, options.Value.QuantityScale, options.Value.FeeBasisPoints);
+            amount, price.Price!.Value, options.Value.CreditsPerUsd,
+            options.Value.QuantityScale, options.Value.FeeBasisPoints);
         if (computation.Quantity == 0m || computation.Cost == 0m)
         {
             return Result.Failure<PracticeOrder>(OrderInvalid("quantity_rounds_to_zero"));
@@ -486,7 +487,8 @@ internal sealed class PracticeOrderService(
             }
 
             var computation = PracticeOrderMath.ComputeSell(
-                quantity, price.Price.Value, options.Value.FeeBasisPoints);
+                quantity, price.Price.Value, options.Value.CreditsPerUsd,
+                options.Value.FeeBasisPoints);
             var fill = PracticeOrderFills.SellFill(
                 order.Id, order.UserId, mapping.AssetCode, quantity,
                 computation.Proceeds, computation.Fee, fromHeld: true);
@@ -563,7 +565,8 @@ internal sealed class PracticeOrderService(
         }
 
         var computation = PracticeOrderMath.ComputeSell(
-            quantity, price.Price!.Value, options.Value.FeeBasisPoints);
+            quantity, price.Price!.Value, options.Value.CreditsPerUsd,
+            options.Value.FeeBasisPoints);
         if (computation.Proceeds < options.Value.MinOrderAmount
             || computation.Proceeds > options.Value.MaxOrderAmount)
         {

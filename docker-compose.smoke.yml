@@ -59,6 +59,8 @@ services:
       Practice__FeeBasisPoints: "50"
       Practice__StopEvaluationIntervalSeconds: "2"
       Practice__ResetCooldownHours: "0.001"
+      DisplayFx__Rates__USD_NGN: "1600"
+      DisplayFx__Rates__USD_GHS: "15"
       Learning__LoadSampleContent: "true"
       Learning__SampleContentPath: "data/learning-sample"
       Assistant__Enabled: "true"

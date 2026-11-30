@@ -21,6 +21,10 @@ public static class PortfolioEndpoints
                 ListWatchlistAsync(httpContext, portfolio, cancellationToken))
             .WithName("ListWatchlist")
             .WithSummary("The caller's watchlist in added order.");
+        watchlist.MapGet("/page", (HttpContext httpContext, int? limit, string? cursor, IPortfolio portfolio, CancellationToken cancellationToken) =>
+                ListWatchlistPageAsync(httpContext, limit, cursor, portfolio, cancellationToken))
+            .WithName("ListWatchlistPage")
+            .WithSummary("One page of the caller's watchlist in added order with a continuation cursor.");
         watchlist.MapPut("/{instrumentId}", (HttpContext httpContext, string instrumentId, IPortfolio portfolio, CancellationToken cancellationToken) =>
                 AddWatchlistAsync(httpContext, instrumentId, portfolio, cancellationToken))
             .WithName("AddWatchlistItem")
@@ -64,6 +68,23 @@ public static class PortfolioEndpoints
     {
         var items = await portfolio.GetWatchlistAsync(CurrentUserId(httpContext), cancellationToken);
         return PortfolioResults.Ok(new { items }, "Watchlist loaded.", httpContext);
+    }
+
+    private static async Task<IResult> ListWatchlistPageAsync(
+        HttpContext httpContext,
+        int? limit,
+        string? cursor,
+        IPortfolio portfolio,
+        CancellationToken cancellationToken)
+    {
+        var result = await portfolio.GetWatchlistPageAsync(
+            CurrentUserId(httpContext),
+            limit ?? 20,
+            cursor,
+            cancellationToken);
+        return result.IsFailure
+            ? PortfolioResults.Error(result.Error!, httpContext)
+            : PortfolioResults.Ok(result.Value, "Watchlist page loaded.", httpContext);
     }
 
     private static async Task<IResult> AddWatchlistAsync(

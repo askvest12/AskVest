@@ -155,6 +155,9 @@ public sealed class PortfolioWatchlistTests(PostgresFixture fixture) : IAsyncLif
             item.GetProperty("status").GetString().ShouldBe("active");
             item.GetProperty("label").GetString().ShouldNotBeNull();
             item.GetProperty("usableForExecution").GetBoolean().ShouldBeTrue();
+            item.GetProperty("dailyChange").ValueKind.ShouldBe(JsonValueKind.String);
+            item.GetProperty("dailyChangePercent").ValueKind.ShouldBe(JsonValueKind.String);
+            item.GetProperty("sparkline").GetArrayLength().ShouldBeGreaterThan(0);
         }
 
         // Another user sees an empty list.
@@ -214,6 +217,49 @@ public sealed class PortfolioWatchlistTests(PostgresFixture fixture) : IAsyncLif
         entry.GetProperty("status").GetString().ShouldBe("delisted");
         entry.GetProperty("label").GetString().ShouldBe("unavailable");
         entry.GetProperty("usableForExecution").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Watchlist_Page_Walks_Added_Order_With_Cursor()
+    {
+        var client = Client();
+        var token = await UserAsync(_factory);
+        var ids = _instrumentIds.Take(5).ToList();
+        foreach (var id in ids)
+        {
+            using var add = await client.SendAsync(
+                PutWatchlist(id, token), TestContext.Current.CancellationToken);
+            add.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var seen = new List<string>();
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var path = cursor is null
+                ? "/api/v1/watchlist/page?limit=2"
+                : $"/api/v1/watchlist/page?limit=2&cursor={Uri.EscapeDataString(cursor)}";
+            using var response = await client.SendAsync(
+                ComplianceTestUsers.Get(path).Auth(token),
+                TestContext.Current.CancellationToken);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var data = await DataAsync(response);
+            var items = data.GetProperty("items").EnumerateArray().ToList();
+            seen.AddRange(items.Select(item => item.GetProperty("instrumentId").GetString()!));
+            pages++;
+            cursor = data.GetProperty("nextCursor").ValueKind == JsonValueKind.String
+                ? data.GetProperty("nextCursor").GetString()
+                : null;
+            if (!data.GetProperty("hasMore").GetBoolean())
+            {
+                break;
+            }
+        }
+        while (pages < 10);
+
+        seen.ShouldBe(ids);
+        pages.ShouldBe(3);
     }
 
     [Fact]

@@ -14,6 +14,7 @@ namespace AskVest.Modules.MarketData.Services;
 internal sealed class MarketExploreService(
     ICatalog catalog,
     MarketDataQueryService queries,
+    IWatchlistDirectory watchlist,
     IOptions<MarketDataOptions> options,
     TimeProvider timeProvider)
 {
@@ -23,6 +24,7 @@ internal sealed class MarketExploreService(
     public async Task<Result<IReadOnlyList<SearchItem>>> SearchAsync(
         string query,
         int limit,
+        Guid userId,
         CancellationToken cancellationToken)
     {
         var term = query.Trim();
@@ -48,6 +50,7 @@ internal sealed class MarketExploreService(
         }
 
         var prices = await PriceMapAsync(ranked.Select(i => i.Id).ToList(), cancellationToken);
+        var watched = await watchlist.GetWatchedInstrumentIdsAsync(userId, cancellationToken);
         var items = ranked
             .Select(instrument => new SearchItem(
                 instrument.Id,
@@ -60,7 +63,7 @@ internal sealed class MarketExploreService(
                 instrument.Sector,
                 instrument.LogoLink,
                 tokenized.Contains(instrument.Id),
-                false,
+                watched.Contains(instrument.Id),
                 prices.GetValueOrDefault(instrument.Id)))
             .ToList();
         return Result.Success<IReadOnlyList<SearchItem>>(items);
@@ -68,6 +71,7 @@ internal sealed class MarketExploreService(
 
     public async Task<IReadOnlyList<ExploreItem>> GetPopularAsync(
         int limit,
+        Guid userId,
         CancellationToken cancellationToken)
     {
         var wanted = options.Value.Popular;
@@ -84,8 +88,10 @@ internal sealed class MarketExploreService(
             .Select(id => instruments[id])
             .ToList();
         var prices = await PriceMapAsync(ordered.Select(i => i.Id).ToList(), cancellationToken);
+        var watched = await watchlist.GetWatchedInstrumentIdsAsync(userId, cancellationToken);
         return ordered
-            .Select(instrument => ToExploreItem(instrument, prices.GetValueOrDefault(instrument.Id), tokenized: null))
+            .Select(instrument => ToExploreItem(
+                instrument, prices.GetValueOrDefault(instrument.Id), tokenized: null, watched))
             .ToList();
     }
 
@@ -95,6 +101,7 @@ internal sealed class MarketExploreService(
         string? tokenized,
         string? cursor,
         int limit,
+        Guid userId,
         CancellationToken cancellationToken)
     {
         bool? tokenizedOnly = tokenized?.Trim().ToLowerInvariant() switch
@@ -141,8 +148,9 @@ internal sealed class MarketExploreService(
         }
 
         var prices = await PriceMapAsync(page.Select(i => i.Id).ToList(), cancellationToken);
+        var watched = await watchlist.GetWatchedInstrumentIdsAsync(userId, cancellationToken);
         var items = page
-            .Select(i => ToExploreItem(i, prices.GetValueOrDefault(i.Id), tokenizedIds))
+            .Select(i => ToExploreItem(i, prices.GetValueOrDefault(i.Id), tokenizedIds, watched))
             .ToList();
         var nextCursor = hasMore && page.Count > 0
             ? CursorCodec.Encode($"{page[^1].Symbol}|{page[^1].Id}")
@@ -170,6 +178,7 @@ internal sealed class MarketExploreService(
     public async Task<IReadOnlyList<ExploreItem>> GetTopMoversAsync(
         string direction,
         int limit,
+        Guid userId,
         CancellationToken cancellationToken)
     {
         var ascending = string.Equals(direction, "losers", StringComparison.OrdinalIgnoreCase);
@@ -185,9 +194,11 @@ internal sealed class MarketExploreService(
                 : -entry.Price!.DailyChangePercent)
             .ThenBy(entry => entry.Instrument.Symbol, StringComparer.Ordinal)
             .Take(Math.Clamp(limit, 1, MaxLimit))
-            .Select(entry => ToExploreItem(entry.Instrument, entry.Price, tokenized: null))
             .ToList();
-        return ranked;
+        var watched = await watchlist.GetWatchedInstrumentIdsAsync(userId, cancellationToken);
+        return ranked
+            .Select(entry => ToExploreItem(entry.Instrument, entry.Price, tokenized: null, watched))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ExchangeStatusCalculator.ExchangeStatus>> GetExchangeStatusAsync(
@@ -248,7 +259,8 @@ internal sealed class MarketExploreService(
     private static ExploreItem ToExploreItem(
         CatalogInstrument instrument,
         MarketDataPrice? price,
-        IReadOnlySet<string>? tokenized)
+        IReadOnlySet<string>? tokenized,
+        IReadOnlySet<string>? watched = null)
         => new(
             instrument.Id,
             instrument.Symbol,
@@ -260,6 +272,7 @@ internal sealed class MarketExploreService(
             instrument.Sector,
             instrument.LogoLink,
             tokenized?.Contains(instrument.Id),
+            watched?.Contains(instrument.Id) ?? false,
             price);
 
     private static Result<T> Invalid<T>(string field, string message)
@@ -318,6 +331,7 @@ internal sealed class MarketExploreService(
         string? Sector,
         string? LogoLink,
         bool? Tokenized,
+        bool Watched,
         MarketDataPrice? Price);
 
     internal sealed record ExplorePage(

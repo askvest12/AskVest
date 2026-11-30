@@ -105,6 +105,12 @@ internal sealed class MarketDataQueryService(
                 .ToList()));
     }
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<decimal>>> GetSparklinesAsync(
+        IReadOnlyList<string> instrumentIds,
+        int maxPoints = 40,
+        CancellationToken cancellationToken = default)
+        => candles.GetSparklineClosesAsync(instrumentIds, maxPoints, cancellationToken);
+
     private static string LabelText(FreshnessLabel label) => label switch
     {
         FreshnessLabel.Live => "live",

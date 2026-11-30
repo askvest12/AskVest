@@ -165,6 +165,7 @@ public static class MarketDataEndpoints
         var result = await explore.SearchAsync(
             q ?? string.Empty,
             limit ?? MarketExploreService.DefaultLimit,
+            CurrentUserId(httpContext),
             cancellationToken);
         return result.IsSuccess
             ? MarketDataResults.Ok(result.Value, "Search completed.", httpContext)
@@ -179,6 +180,7 @@ public static class MarketDataEndpoints
     {
         var items = await explore.GetPopularAsync(
             limit ?? MarketExploreService.DefaultLimit,
+            CurrentUserId(httpContext),
             cancellationToken);
         return MarketDataResults.Ok(items, "Popular instruments loaded.", httpContext);
     }
@@ -213,6 +215,7 @@ public static class MarketDataEndpoints
         var items = await explore.GetTopMoversAsync(
             dir,
             limit ?? MarketExploreService.DefaultLimit,
+            CurrentUserId(httpContext),
             cancellationToken);
         return MarketDataResults.Ok(items, "Top movers loaded.", httpContext);
     }
@@ -233,6 +236,7 @@ public static class MarketDataEndpoints
             tokenized,
             cursor,
             limit ?? MarketExploreService.DefaultLimit,
+            CurrentUserId(httpContext),
             cancellationToken);
         return result.IsSuccess
             ? MarketDataResults.Ok(result.Value, "Instruments loaded.", httpContext)
@@ -375,4 +379,7 @@ public static class MarketDataEndpoints
     }
 
     private sealed record ScenarioProbeRequest(string? Scenario);
+
+    private static Guid CurrentUserId(HttpContext httpContext)
+        => Guid.Parse(httpContext.User.FindFirst("sub")!.Value);
 }

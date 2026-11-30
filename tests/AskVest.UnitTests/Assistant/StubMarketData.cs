@@ -25,4 +25,12 @@ internal sealed class StubMarketData : IMarketData
         => Task.FromResult(CandleSet is null
             ? Result.Failure<MarketDataCandleSet>(new Error("marketdata.unavailable", "No candles.", ErrorType.Unavailable))
             : Result.Success(CandleSet));
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<decimal>>> GetSparklinesAsync(
+        IReadOnlyList<string> instrumentIds,
+        int maxPoints = 40,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<decimal>>>(
+            instrumentIds.Distinct(StringComparer.Ordinal)
+                .ToDictionary(id => id, _ => (IReadOnlyList<decimal>)[], StringComparer.Ordinal));
 }

@@ -81,6 +81,22 @@ internal sealed class CatalogService(
         return instrument is null ? null : ToContract(instrument);
     }
 
+    public async Task<IReadOnlyList<CatalogInstrument>> ListInstrumentsAsync(
+        IReadOnlyCollection<string> instrumentIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (instrumentIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = instrumentIds.ToList();
+        var instruments = await db.Instruments.AsNoTracking()
+            .Where(i => ids.Contains(i.Id))
+            .ToListAsync(cancellationToken);
+        return instruments.Select(ToContract).ToList();
+    }
+
     public async Task<IReadOnlyList<CatalogInstrument>> ListActiveInstrumentsAsync(CancellationToken cancellationToken = default)
     {
         var instruments = await db.Instruments.AsNoTracking()

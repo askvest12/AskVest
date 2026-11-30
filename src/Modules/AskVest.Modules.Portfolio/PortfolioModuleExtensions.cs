@@ -20,6 +20,9 @@ public static class PortfolioModuleExtensions
 
         services.AddScoped<Services.PortfolioService>();
         services.AddScoped<Contracts.IPortfolio>(provider => provider.GetRequiredService<Services.PortfolioService>());
+        services.AddScoped<Services.WatchlistDirectory>();
+        services.AddScoped<AskVest.Modules.MarketData.Contracts.IWatchlistDirectory>(
+            provider => provider.GetRequiredService<Services.WatchlistDirectory>());
 
         var connectionString = configuration.GetConnectionString("Portfolio")
             ?? configuration.GetConnectionString("Platform")

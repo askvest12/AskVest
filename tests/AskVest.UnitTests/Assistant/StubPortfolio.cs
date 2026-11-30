@@ -19,6 +19,10 @@ internal sealed class StubPortfolio : IPortfolio
     public Task<IReadOnlyList<WatchlistEntry>> GetWatchlistAsync(Guid userId, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<WatchlistEntry>>(Watchlist);
 
+    public Task<Result<WatchlistPage>> GetWatchlistPageAsync(
+        Guid userId, int limit, string? cursor, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success(new WatchlistPage(Watchlist, null, false)));
+
     public Task<Result> AddWatchlistItemAsync(Guid userId, string instrumentId, CancellationToken cancellationToken = default)
         => Task.FromResult(Result.Success());
 

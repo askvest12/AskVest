@@ -28,6 +28,7 @@ public static class MarketDataModuleExtensions
             // Dependent modules resolve IMarketData unconditionally; the
             // disabled implementation fails closed instead of breaking DI.
             services.AddSingleton<Services.PriceStreamHub>();
+            services.AddSingleton<Contracts.IWatchlistDirectory, Services.EmptyWatchlistDirectory>();
             services.AddSingleton<Contracts.IMarketData, Services.DisabledMarketData>();
             return services;
         }
@@ -56,6 +57,7 @@ public static class MarketDataModuleExtensions
         services.AddScoped<Services.MarketExploreService>();
         services.AddScoped<Services.MarketHistoryService>();
         services.AddScoped<Contracts.IMarketData>(provider => provider.GetRequiredService<Services.MarketDataQueryService>());
+        services.AddSingleton<Contracts.IWatchlistDirectory, Services.EmptyWatchlistDirectory>();
 
         services.AddDbContext<MarketDataDbContext>((IServiceProvider provider, DbContextOptionsBuilder options) =>
         {

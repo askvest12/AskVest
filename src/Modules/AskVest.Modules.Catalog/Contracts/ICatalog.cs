@@ -14,6 +14,14 @@ public interface ICatalog
 
     Task<CatalogInstrument?> FindInstrumentAsync(string instrumentId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Batch lookup by id for surfaces that already know the ids, including
+    /// delisted instruments that the active listing excludes.
+    /// </summary>
+    Task<IReadOnlyList<CatalogInstrument>> ListInstrumentsAsync(
+        IReadOnlyCollection<string> instrumentIds,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CatalogToken>> ListTokensForInstrumentAsync(string instrumentId, CancellationToken cancellationToken = default);
 
     Task<CatalogTokenDisclosure?> FindTokenDisclosureAsync(Guid tokenId, CancellationToken cancellationToken = default);

@@ -25,6 +25,7 @@ internal sealed class CandleService(
     private static readonly TimeSpan Interval1h = TimeSpan.FromHours(1);
     private static readonly TimeSpan Interval1d = TimeSpan.FromDays(1);
     private static readonly TimeSpan Interval1wk = TimeSpan.FromDays(7);
+    private const int SparklineWindowDays = 90;
 
     public async Task<Result<CandleResponse>> GetCandlesAsync(
         string instrumentId,
@@ -120,6 +121,80 @@ internal sealed class CandleService(
         await StoreAsync(instrument.Id, intervalOptions.Interval, step, result.Candles, now, cancellationToken);
         var merged = await LoadCachedAsync(instrument.Id, intervalOptions.Interval, from, to, step, cancellationToken);
         return Result.Success(BuildResponse(merged, from, to, step, now, false));
+    }
+
+    /// <summary>
+    /// Batched sparkline closes for watchlist-style surfaces: one cached read
+    /// for every instrument, then the normal cache-fill path only for
+    /// instruments that have almost no history.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<decimal>>> GetSparklineClosesAsync(
+        IReadOnlyList<string> instrumentIds,
+        int maxPoints,
+        CancellationToken cancellationToken)
+    {
+        var distinct = instrumentIds.Distinct(StringComparer.Ordinal).ToList();
+        var result = new Dictionary<string, IReadOnlyList<decimal>>(StringComparer.Ordinal);
+        if (distinct.Count == 0)
+        {
+            return result;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var from = now.AddDays(-SparklineWindowDays);
+        var intervalOptions = options.Value.CandleIntervals
+            .FirstOrDefault(option => option.Interval == "1d");
+        var rangeFrom = intervalOptions is null ? from : FloorTo(from, Interval1d);
+
+        var cached = await db.Candles
+            .Where(candle => candle.SubjectType == MarketDataVocabulary.SubjectInstrument
+                && distinct.Contains(candle.SubjectId)
+                && candle.Interval == "1d"
+                && candle.OpenTime >= rangeFrom
+                && candle.OpenTime <= now)
+            .OrderBy(candle => candle.SubjectId)
+            .ThenBy(candle => candle.OpenTime)
+            .ToListAsync(cancellationToken);
+        var byId = cached
+            .GroupBy(candle => candle.SubjectId, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<decimal>)group.Select(candle => candle.Close).ToList(),
+                StringComparer.Ordinal);
+
+        foreach (var id in distinct)
+        {
+            var closes = byId.GetValueOrDefault(id) ?? [];
+            if (closes.Count < 2 && intervalOptions is not null)
+            {
+                var fill = await GetCandlesAsync(id, "1d", from, now, cancellationToken);
+                if (fill.IsSuccess)
+                {
+                    closes = fill.Value!.Candles.Select(candle => candle.Close).ToList();
+                }
+            }
+
+            result[id] = Decimate(closes, Math.Clamp(maxPoints, 2, 200));
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<decimal> Decimate(IReadOnlyList<decimal> values, int maxPoints)
+    {
+        if (values.Count <= maxPoints)
+        {
+            return values;
+        }
+
+        var picked = new decimal[maxPoints];
+        for (var index = 0; index < maxPoints; index++)
+        {
+            var position = (long)index * (values.Count - 1) / (maxPoints - 1);
+            picked[index] = values[(int)position];
+        }
+
+        return picked;
     }
 
     private async Task<List<Candle>> LoadCachedAsync(

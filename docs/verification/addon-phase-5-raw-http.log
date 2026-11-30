@@ -1,0 +1,72 @@
+=== Phase 5 watchlist raw HTTP evidence ===
+base: http://localhost:5081  mailpit: http://localhost:18025  at 2026-11-30T22:49:45Z
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: wl-signup-1-1796078985
+>>> body: {"email":"watchlist-1796078985@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22ea65fe97832a50f38f69f743099"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: wl-verify-1-1796078985
+>>> body: {"email":"watchlist-1796078985@smoke.test","code":"869903"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22ea66a9571d386db4a89c66cc4a9"}
+
+>>> login ok, token acquired
+>>> instruments: sample-aapl sample-global-etf sample-hostile-fixture
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: wl-scenario-1-1796078985
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22ea66dbd7d759ea9a7eee52ed9fc"}
+
+>>> PUT /api/v1/watchlist/sample-aapl
+<<< 200
+{"success":true,"message":"Watchlist item added.","data":{"instrumentId":"sample-aapl"},"error":null,"correlationId":"01a22ea66e24788e9068441dfa3be5e1"}
+
+>>> PUT /api/v1/watchlist/sample-global-etf
+<<< 200
+{"success":true,"message":"Watchlist item added.","data":{"instrumentId":"sample-global-etf"},"error":null,"correlationId":"01a22ea66e6b7ff5b462c19f93989cdc"}
+
+>>> PUT /api/v1/watchlist/sample-hostile-fixture
+<<< 200
+{"success":true,"message":"Watchlist item added.","data":{"instrumentId":"sample-hostile-fixture"},"error":null,"correlationId":"01a22ea66eb5728483f571569cd01fd7"}
+
+>>> PUT /api/v1/watchlist/sample-aapl
+<<< 200
+{"success":true,"message":"Watchlist item added.","data":{"instrumentId":"sample-aapl"},"error":null,"correlationId":"01a22ea66f03722990fdeaaf9fae063d"}
+
+>>> GET /api/v1/watchlist
+<<< 200
+{"success":true,"message":"Watchlist loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","status":"active","price":"79.370000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.070000000000000000","dailyChangePercent":"0.0883","sparkline":["79.360000000000000000","79.340000000000000000","79.430000000000000000","79.510000000000000000","79.400000000000000000","79.380000000000000000","79.480000000000000000","79.400000000000000000","79.400000000000000000","79.520000000000000000","79.380000000000000000","79.450000000000000000","79.330000000000000000","79.420000000000000000","79.460000000000000000","79.380000000000000000","79.320000000000000000","79.360000000000000000","79.490000000000000000","79.440000000000000000","79.340000000000000000","79.510000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.300000000000000000","79.310000000000000000","79.360000000000000000","79.480000000000000000","79.510000000000000000","79.470000000000000000","79.340000000000000000","79.430000000000000000","79.350000000000000000","79.520000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.310000000000000000","79.360000000000000000"],"addedAt":"2026-11-30T22:49:48.8537980Z"},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","status":"active","price":"87.290000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.190000000000000000","dailyChangePercent":"0.2181","sparkline":["87.360000000000000000","87.300000000000000000","87.270000000000000000","87.110000000000000000","87.340000000000000000","87.380000000000000000","87.340000000000000000","87.280000000000000000","87.200000000000000000","87.120000000000000000","87.160000000000000000","87.330000000000000000","87.170000000000000000","87.26000000000
+
+>>> GET /api/v1/watchlist/page?limit=2
+<<< 200
+{"success":true,"message":"Watchlist page loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","status":"active","price":"79.370000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.070000000000000000","dailyChangePercent":"0.0883","sparkline":["79.360000000000000000","79.340000000000000000","79.430000000000000000","79.510000000000000000","79.400000000000000000","79.380000000000000000","79.480000000000000000","79.400000000000000000","79.400000000000000000","79.520000000000000000","79.380000000000000000","79.450000000000000000","79.330000000000000000","79.420000000000000000","79.460000000000000000","79.380000000000000000","79.320000000000000000","79.360000000000000000","79.490000000000000000","79.440000000000000000","79.340000000000000000","79.510000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.300000000000000000","79.310000000000000000","79.360000000000000000","79.480000000000000000","79.510000000000000000","79.470000000000000000","79.340000000000000000","79.430000000000000000","79.350000000000000000","79.520000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.310000000000000000","79.360000000000000000"],"addedAt":"2026-11-30T22:49:48.8537980Z"},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","status":"active","price":"87.290000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.190000000000000000","dailyChangePercent":"0.2181","sparkline":["87.360000000000000000","87.300000000000000000","87.270000000000000000","87.110000000000000000","87.340000000000000000","87.380000000000000000","87.340000000000000000","87.280000000000000000","87.200000000000000000","87.120000000000000000","87.160000000000000000","87.330000000000000000","87.170000000000000000","87.260000
+
+>>> GET /api/v1/watchlist/page?limit=2&cursor=NjM5MzE2NzU3ODg5MjQzMTcwfHNhbXBsZS1nbG9iYWwtZXRm
+<<< 200
+{"success":true,"message":"Watchlist page loaded.","data":{"items":[{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","status":"active","price":"42.670000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.070000000000000000","dailyChangePercent":"0.1643","sparkline":["42.670000000000000000","42.650000000000000000","42.660000000000000000","42.660000000000000000","42.690000000000000000","42.830000000000000000","42.730000000000000000","42.710000000000000000","42.710000000000000000","42.850000000000000000","42.810000000000000000","42.700000000000000000","42.760000000000000000","42.890000000000000000","42.670000000000000000","42.790000000000000000","42.810000000000000000","42.750000000000000000","42.880000000000000000","42.610000000000000000","42.750000000000000000","42.660000000000000000","42.650000000000000000","42.680000000000000000","42.780000000000000000","42.770000000000000000","42.600000000000000000","42.730000000000000000","42.750000000000000000","42.800000000000000000","42.740000000000000000","42.690000000000000000","42.720000000000000000","42.860000000000000000","42.690000000000000000","42.690000000000000000","42.680000000000000000","42.800000000000000000","42.700000000000000000","42.890000000000000000"],"addedAt":"2026-11-30T22:49:48.9991880Z"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22ea6710978acb695bfb3c6fd36db"}
+
+>>> GET /api/v1/marketdata/explore?limit=50
+<<< 200
+{"success":true,"message":"Instruments loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":true,"price":{"instrumentId":"sample-aapl","price":"79.370000000000000000","currency":"USD","asOf":"2026-11-30T22:49:48.7648960Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.070000000000000000","dailyChangePercent":"0.0883"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":true,"price":{"instrumentId":"sample-global-etf","price":"87.290000000000000000","currency":"USD","asOf":"2026-11-30T22:49:48.7648960Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.190000000000000000","dailyChangePercent":"0.2181"}},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":true,"price":{"instrumentId":"sample-hostile-fixture","price":"42.670000000000000000","currency":"USD","asOf":"2026-11-30T22:49:48.7648960Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"42.600000000000000000","dailyChange":"0.070000000000000000","dailyChangePercent":"0.1643"}},{"instrumentId":"sample-nvda","symbol":"SNVDA","name":"SampleNvda Corporation (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quo
+
+>>> GET /api/v1/marketdata/popular
+<<< 200
+{"success":true,"message":"Popular instruments loaded.","data":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":true,"price":{"instrumentId":"sample-aapl","price":"79.370000000000000000","currency":"USD","asOf":"2026-11-30T22:49:48.7648960Z","ageSeconds":1,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.070000000000000000","dailyChangePercent":"0.0883"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":true,"price":{"instrumentId":"sample-global-etf","price":"87.290000000000000000","currency":"USD","asOf":"2026-11-30T22:49:48.7648960Z","ageSeconds":1,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.190000000000000000","dailyChangePercent":"0.2181"}}],"error":null,"correlationId":"01a22ea671b67359b27aa0cd22d7b84c"}
+
+>>> PUT /api/v1/watchlist/instr-does-not-exist
+<<< 404
+{"success":false,"message":"Instrument not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a22ea67209749fbec5407295dffa7d"}
+
+>>> DELETE /api/v1/watchlist/sample-global-etf
+<<< 200
+{"success":true,"message":"Watchlist item removed.","data":{"instrumentId":"sample-global-etf"},"error":null,"correlationId":"01a22ea6724878e08ff15091d487305f"}
+
+>>> DELETE /api/v1/watchlist/sample-global-etf
+<<< 200
+{"success":true,"message":"Watchlist item removed.","data":{"instrumentId":"sample-global-etf"},"error":null,"correlationId":"01a22ea672817b189997d85903ec006a"}
+
+>>> GET /api/v1/watchlist
+<<< 200
+{"success":true,"message":"Watchlist loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","status":"active","price":"79.370000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.070000000000000000","dailyChangePercent":"0.0883","sparkline":["79.360000000000000000","79.340000000000000000","79.430000000000000000","79.510000000000000000","79.400000000000000000","79.380000000000000000","79.480000000000000000","79.400000000000000000","79.400000000000000000","79.520000000000000000","79.380000000000000000","79.450000000000000000","79.330000000000000000","79.420000000000000000","79.460000000000000000","79.380000000000000000","79.320000000000000000","79.360000000000000000","79.490000000000000000","79.440000000000000000","79.340000000000000000","79.510000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.300000000000000000","79.310000000000000000","79.360000000000000000","79.480000000000000000","79.510000000000000000","79.470000000000000000","79.340000000000000000","79.430000000000000000","79.350000000000000000","79.520000000000000000","79.500000000000000000","79.390000000000000000","79.450000000000000000","79.310000000000000000","79.360000000000000000"],"addedAt":"2026-11-30T22:49:48.8537980Z"},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","status":"active","price":"42.670000000000000000","currency":"USD","label":"live","session":"regular","usableForExecution":true,"dailyChange":"0.070000000000000000","dailyChangePercent":"0.1643","sparkline":["42.670000000000000000","42.650000000000000000","42.660000000000000000","42.660000000000000000","42.690000000000000000","42.830000000000000000","42.730000000000000000","42.710000000000000000","42.710000000000000000","42.850000000000000000","42.810000000000000000","42.700000000000000000","42.760000000000000000","42.8900
+
+=== done ===

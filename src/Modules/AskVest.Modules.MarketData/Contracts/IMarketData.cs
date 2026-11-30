@@ -21,4 +21,14 @@ public interface IMarketData
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Batched sparkline closes for many instruments at once. Each series is
+    /// decimated to at most <paramref name="maxPoints"/> closing prices; an
+    /// instrument with no usable candles maps to an empty series.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<decimal>>> GetSparklinesAsync(
+        IReadOnlyList<string> instrumentIds,
+        int maxPoints = 40,
+        CancellationToken cancellationToken = default);
 }

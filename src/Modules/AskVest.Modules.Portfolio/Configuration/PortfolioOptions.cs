@@ -7,6 +7,8 @@ public sealed class PortfolioOptions
 {
     public const string SectionName = "Portfolio";
 
+    public const int MaxWatchlistPageSize = 100;
+
     public Collection<string> CashEquivalentAssets { get; } = ["USD", "USDC"];
 
     [Range(1, 500)]

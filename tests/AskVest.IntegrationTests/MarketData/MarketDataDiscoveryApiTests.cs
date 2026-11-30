@@ -222,6 +222,44 @@ public sealed class MarketDataDiscoveryApiTests(PostgresFixture fixture) : IAsyn
     }
 
     [Fact]
+    public async Task Watched_flag_tracks_the_callers_watchlist()
+    {
+        var watcher = await TokenAsync();
+        var other = await TokenAsync();
+        var client = _factory.CreateClient();
+
+        using var add = await client.SendAsync(
+            new HttpRequestMessage(
+                HttpMethod.Put,
+                new Uri($"/api/v1/watchlist/{_ids[1]}", UriKind.Relative))
+            {
+                Headers = { Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", watcher) },
+            },
+            TestContext.Current.CancellationToken);
+        add.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var symbol = (await GetDataAsync("/api/v1/marketdata/search?q=DSE", watcher))
+            .EnumerateArray()
+            .Single(i => i.GetProperty("instrumentId").GetString() == _ids[1]);
+        symbol.GetProperty("watched").GetBoolean().ShouldBeTrue();
+
+        var popular = await GetDataAsync("/api/v1/marketdata/popular", watcher);
+        popular.EnumerateArray()
+            .Single(i => i.GetProperty("instrumentId").GetString() == _ids[0])
+            .GetProperty("watched").GetBoolean().ShouldBeFalse();
+
+        var explore = await GetDataAsync("/api/v1/marketdata/explore?limit=50", watcher);
+        var watchedItem = explore.GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("instrumentId").GetString() == _ids[1]);
+        watchedItem.GetProperty("watched").GetBoolean().ShouldBeTrue();
+
+        var otherSearch = await GetDataAsync("/api/v1/marketdata/search?q=DSE", other);
+        otherSearch.EnumerateArray()
+            .Single(i => i.GetProperty("instrumentId").GetString() == _ids[1])
+            .GetProperty("watched").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Status_reports_configured_and_unknown_exchanges()
     {
         var token = await TokenAsync();

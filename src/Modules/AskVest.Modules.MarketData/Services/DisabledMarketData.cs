@@ -32,6 +32,14 @@ internal sealed class DisabledMarketData : IMarketData
             "Market data is disabled.",
             ErrorType.Unavailable)));
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<decimal>>> GetSparklinesAsync(
+        IReadOnlyList<string> instrumentIds,
+        int maxPoints = 40,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<decimal>>>(
+            instrumentIds.Distinct(StringComparer.Ordinal)
+                .ToDictionary(id => id, _ => (IReadOnlyList<decimal>)[], StringComparer.Ordinal));
+
     private static MarketDataPrice Unavailable(string instrumentId)
         => new(
             instrumentId,

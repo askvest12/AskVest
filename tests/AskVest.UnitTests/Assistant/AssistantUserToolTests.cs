@@ -99,7 +99,7 @@ public sealed class AssistantUserToolTests
         var portfolio = new StubPortfolio();
         portfolio.Watchlist.Add(new WatchlistEntry(
             "inst-aapl", "AAPL", "Apple sample", "active", 123.45m, "USD", "live", "regular",
-            true, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+            true, 1.23m, 1.0m, [120m, 121m, 123.45m], new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
         var tool = new GetWatchlistTool(portfolio);
 
         var result = await tool.ExecuteAsync(

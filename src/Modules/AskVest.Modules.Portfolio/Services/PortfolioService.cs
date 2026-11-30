@@ -71,24 +71,63 @@ internal sealed class PortfolioService(
             .OrderBy(item => item.AddedAt)
             .ThenBy(item => item.InstrumentId)
             .ToListAsync(cancellationToken);
+        return await BuildWatchlistEntriesAsync(items, cancellationToken);
+    }
+
+    public async Task<Result<WatchlistPage>> GetWatchlistPageAsync(
+        Guid userId,
+        int limit,
+        string? cursor,
+        CancellationToken cancellationToken = default)
+    {
+        var pageSize = Math.Clamp(limit, 1, PortfolioOptions.MaxWatchlistPageSize);
+        // The watchlist is capped at WatchlistMaximum rows, so paging over the
+        // loaded list keeps the ordinal tie-break that SQL cannot translate.
+        var all = await db.WatchlistItems.AsNoTracking()
+            .Where(item => item.UserId == userId)
+            .OrderBy(item => item.AddedAt)
+            .ThenBy(item => item.InstrumentId)
+            .ToListAsync(cancellationToken);
+
+        var items = all.AsEnumerable();
+        if (TryDecodeWatchlistCursor(cursor, out var cursorAddedAt, out var cursorInstrumentId))
+        {
+            items = items.Where(item =>
+                item.AddedAt > cursorAddedAt
+                || (item.AddedAt == cursorAddedAt
+                    && string.CompareOrdinal(item.InstrumentId, cursorInstrumentId) > 0));
+        }
+
+        var page = items.Take(pageSize + 1).ToList();
+        var hasMore = page.Count > pageSize;
+        if (hasMore)
+        {
+            page.RemoveAt(page.Count - 1);
+        }
+
+        var entries = await BuildWatchlistEntriesAsync(page, cancellationToken);
+        var nextCursor = hasMore && page.Count > 0
+            ? CursorCodec.Encode($"{page[^1].AddedAt.UtcTicks}|{page[^1].InstrumentId}")
+            : null;
+        return Result.Success(new WatchlistPage(entries, nextCursor, hasMore));
+    }
+
+    private async Task<IReadOnlyList<WatchlistEntry>> BuildWatchlistEntriesAsync(
+        List<Persistence.Entities.WatchlistItem> items,
+        CancellationToken cancellationToken)
+    {
         if (items.Count == 0)
         {
             return [];
         }
 
         var instrumentIds = items.Select(item => item.InstrumentId).ToList();
-        var instruments = new Dictionary<string, CatalogInstrument>(StringComparer.Ordinal);
-        foreach (var id in instrumentIds)
-        {
-            var instrument = await catalog.FindInstrumentAsync(id, cancellationToken);
-            if (instrument is not null)
-            {
-                instruments[id] = instrument;
-            }
-        }
-
+        var instruments = (await catalog.ListInstrumentsAsync(instrumentIds, cancellationToken))
+            .ToDictionary(instrument => instrument.Id, StringComparer.Ordinal);
         var prices = (await marketData.GetLatestPricesAsync(instrumentIds, cancellationToken))
             .ToDictionary(price => price.InstrumentId, StringComparer.Ordinal);
+        var sparklines = await marketData.GetSparklinesAsync(
+            instrumentIds, cancellationToken: cancellationToken);
 
         return items.Select(item =>
         {
@@ -104,8 +143,51 @@ internal sealed class PortfolioService(
                 price?.Label ?? "unavailable",
                 price?.Session,
                 price?.UsableForExecution ?? false,
+                price?.DailyChange,
+                price?.DailyChangePercent,
+                sparklines.GetValueOrDefault(item.InstrumentId) ?? [],
                 item.AddedAt);
         }).ToList();
+    }
+
+    private static bool TryDecodeWatchlistCursor(
+        string? cursor,
+        out DateTimeOffset addedAt,
+        out string instrumentId)
+    {
+        addedAt = default;
+        instrumentId = string.Empty;
+        if (string.IsNullOrWhiteSpace(cursor)
+            || !CursorCodec.TryDecode(cursor, out var decoded)
+            || decoded is null)
+        {
+            return false;
+        }
+
+        var separator = decoded.IndexOf('|');
+        if (separator <= 0
+            || !long.TryParse(decoded[..separator], out var ticks)
+            || ticks < 0)
+        {
+            return false;
+        }
+
+        instrumentId = decoded[(separator + 1)..];
+        if (instrumentId.Length == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            addedAt = new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     public async Task<Result> AddWatchlistItemAsync(

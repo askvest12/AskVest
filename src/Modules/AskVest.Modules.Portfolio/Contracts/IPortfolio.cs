@@ -14,6 +14,16 @@ public interface IPortfolio
 
     Task<IReadOnlyList<WatchlistEntry>> GetWatchlistAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// One page of the watchlist in added order. The cursor is the opaque
+    /// value returned as <c>nextCursor</c> by the previous page.
+    /// </summary>
+    Task<Result<WatchlistPage>> GetWatchlistPageAsync(
+        Guid userId,
+        int limit,
+        string? cursor,
+        CancellationToken cancellationToken = default);
+
     Task<Result> AddWatchlistItemAsync(Guid userId, string instrumentId, CancellationToken cancellationToken = default);
 
     Task<Result> RemoveWatchlistItemAsync(Guid userId, string instrumentId, CancellationToken cancellationToken = default);

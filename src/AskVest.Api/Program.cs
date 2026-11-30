@@ -25,6 +25,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
     kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = builder.Configuration.GetValue<long>(
+        "RequestLimits:MaxBodyBytes", 1048576);
 });
 
 builder.Services.AddSerilog((_, loggerConfiguration) => loggerConfiguration
@@ -125,6 +127,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseRequestTimeouts();
 app.UseRateLimiter();
 
@@ -135,8 +138,6 @@ if (cors.AllowedOrigins.Length > 0)
         .AllowAnyHeader()
         .AllowAnyMethod());
 }
-
-app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<DuplicatePropertyCheckMiddleware>();
 app.UseAuthentication();

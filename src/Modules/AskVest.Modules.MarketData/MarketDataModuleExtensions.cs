@@ -25,6 +25,9 @@ public static class MarketDataModuleExtensions
     {
         if (!IsEnabled(configuration))
         {
+            // Dependent modules resolve IMarketData unconditionally; the
+            // disabled implementation fails closed instead of breaking DI.
+            services.AddSingleton<Contracts.IMarketData, Services.DisabledMarketData>();
             return services;
         }
 

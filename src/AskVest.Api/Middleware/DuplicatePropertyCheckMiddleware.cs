@@ -17,9 +17,21 @@ internal sealed class DuplicatePropertyCheckMiddleware(RequestDelegate next)
             && context.Request.ContentLength is > 0)
         {
             context.Request.EnableBuffering();
-            using var document = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
-            var duplicate = FindDuplicate(document.RootElement);
+            JsonDocument? document = null;
+            try
+            {
+                document = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+            }
+            catch (JsonException)
+            {
+                // Malformed JSON is the model binder's problem; it answers
+                // request.malformed. Skipping the duplicate check keeps one
+                // error shape for every bad body.
+            }
+
             context.Request.Body.Position = 0;
+            var duplicate = document is null ? null : FindDuplicate(document.RootElement);
+            document?.Dispose();
             if (duplicate is not null)
             {
                 await ApiResults.WriteAsync(

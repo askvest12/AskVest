@@ -210,7 +210,9 @@ serves read-only prices and candles. It is off by default
 (`MarketData__Enabled=false` in `docker-compose.yml`) because the only
 provider shipped so far is the deterministic fake, which is forbidden when
 `ASPNETCORE_ENVIRONMENT=Production` - startup fails fast if it is selected
-there. The smoke stack enables it with the fake provider.
+there. The smoke stack enables it with the fake provider. When disabled the
+API still boots: price reads report unusable and candle reads answer
+`marketdata.unavailable`, so trading surfaces fail closed.
 
 ### How prices and labels work
 

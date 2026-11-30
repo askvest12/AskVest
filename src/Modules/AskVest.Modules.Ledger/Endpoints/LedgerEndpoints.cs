@@ -13,8 +13,25 @@ public static class LedgerEndpoints
 {
     public static void Map(RouteGroupBuilder api, bool probesEnabled)
     {
+        api.MapGet("/fx/rates", (HttpContext httpContext, DisplayFxService fx, CancellationToken cancellationToken) =>
+                GetFxRatesAsync(httpContext, fx, cancellationToken))
+            .WithName("GetDisplayFxRates")
+            .WithSummary("Configured display-only FX rates for balance presentation.")
+            .WithTags("Ledger");
+
         MapBookEndpoints(api.MapGroup("/practice").RequireAuthorization(CompliancePolicyNames.PracticeEligible), Book.Practice, probesEnabled);
         MapBookEndpoints(api.MapGroup("/real").RequireAuthorization(CompliancePolicyNames.RealEligible), Book.Real, probesEnabled);
+    }
+
+    private static IResult GetFxRatesAsync(HttpContext httpContext, DisplayFxService fx, CancellationToken cancellationToken)
+    {
+        var data = fx.GetRates().Select(rate => new
+        {
+            from = rate.From,
+            to = rate.To,
+            rate = rate.Rate.ToString("0.############################", CultureInfo.InvariantCulture),
+        });
+        return LedgerResults.Ok(data, "FX rates loaded.", httpContext);
     }
 
     private static void MapBookEndpoints(RouteGroupBuilder group, Book book, bool probesEnabled)

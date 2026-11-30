@@ -24,8 +24,12 @@ public static class LedgerModuleExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<DisplayFxOptions>()
+            .Bind(configuration.GetSection(DisplayFxOptions.SectionName));
+
         services.AddScoped<Contracts.ILedger, Services.LedgerService>();
         services.AddScoped<Services.LedgerQueryService>();
+        services.AddSingleton<Services.DisplayFxService>();
         services.AddScoped<AskVest.Modules.Identity.Contracts.IDeletionBlocker, Services.LedgerDeletionBlocker>();
         services.AddHostedService<Services.LedgerReconciliationService>();
 

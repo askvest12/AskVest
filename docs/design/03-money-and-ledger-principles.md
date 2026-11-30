@@ -235,6 +235,18 @@ withdrawals for the currency through a stored pause that survives
 restarts; deposits and conversions continue during a pause. USD reserves
 are out of scope. Token reserves stay under the Phase 11 identity.
 
+## Display FX rates
+
+Clients need indicative fiat-to-fiat rates for display only (for example
+turning a USD balance into NGN for a Nigerian user). These rates are
+configuration, not money facts: `DisplayFx:Rates` maps `FROM_TO` keys such
+as `USD_NGN` to a positive decimal rate. `GET /api/v1/fx/rates` returns every
+configured pair plus an identity rate of 1 for each currency seen on either
+side. Rates are display hints only: they never move money, never feed ledger
+postings, and the real conversion path stays with funding providers and
+`IFxRateProvider`. Malformed keys and non-positive rates are ignored at
+startup.
+
 ## Portfolio replay
 
 The portfolio stores no money facts. It asks the Ledger contract for the
@@ -259,7 +271,7 @@ movement of a position asset changes quantity with no cost change and sets
 `hasUnclassifiedMovements`; an inconsistent oversell applies only what is
 held and sets `hasInconsistency` with an error log carrying ids only.
 
-Practice asset codes start with `P.` (for example `P.NVDA`) and are registered lazily on first use with kind `token` and scale 6. The prefix is reserved: the Catalog importer refuses any real token ledger asset code starting with `P.` so practice value can never collide with a real asset.
+Practice asset codes start with `P.` (for example `P.NVDA`) and are registered lazily on first use with kind `token` and scale 6. The prefix is reserved: the Catalog importer refuses any real token ledger asset code starting with `P.` so practice value can never collide with a real asset. Practice prices arrive in USD; `Practice:CreditsPerUsd` (default 1) converts them to credits, so one credit equals one USD unless configured otherwise.
 
 ## Posting transaction
 

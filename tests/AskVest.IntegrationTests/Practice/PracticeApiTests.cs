@@ -326,6 +326,95 @@ public sealed class PracticeApiTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Positions_And_Sells_Report_Cost_Basis_Realized_Gain_And_Filters()
+    {
+        var client = Client();
+        var token = await EligibleUserAsync();
+        using var start = await client.SendAsync(
+            ComplianceTestUsers.Post("/api/v1/practice/account", new { }).Auth(token),
+            TestContext.Current.CancellationToken);
+        start.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var probe = await client.SendAsync(
+            ComplianceTestUsers.Post("/api/v1/diagnostics/marketdata-scenario", new { scenario = "normal" })
+                .Auth(token),
+            TestContext.Current.CancellationToken);
+        probe.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var bought = await client.SendAsync(
+            ComplianceTestUsers.Post(
+                "/api/v1/practice/orders",
+                new { instrumentId = _instrumentId, side = "buy", type = "market", amount = "200" },
+                "life-buy-1").Auth(token),
+            TestContext.Current.CancellationToken);
+        bought.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var buyData = await DataAsync(bought);
+        buyData.GetProperty("state").GetString().ShouldBe("filled");
+        buyData.GetProperty("realizedGain").ValueKind.ShouldBe(JsonValueKind.Null);
+        var quantity = decimal.Parse(
+            buyData.GetProperty("filledQuantity").GetString()!,
+            System.Globalization.CultureInfo.InvariantCulture);
+        quantity.ShouldBeGreaterThan(0m);
+
+        using var positionsAfterBuy = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/positions").Auth(token),
+            TestContext.Current.CancellationToken);
+        positionsAfterBuy.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var item = (await DataAsync(positionsAfterBuy)).GetProperty("items").EnumerateArray()
+            .Single(entry => entry.GetProperty("instrumentId").GetString() == _instrumentId);
+        item.GetProperty("averageCost").ValueKind.ShouldBe(JsonValueKind.String);
+        item.GetProperty("costBasis").ValueKind.ShouldBe(JsonValueKind.String);
+        item.GetProperty("unrealizedGain").ValueKind.ShouldBe(JsonValueKind.String);
+        item.GetProperty("unrealizedGainPercent").ValueKind.ShouldBe(JsonValueKind.String);
+        item.GetProperty("realizedGain").GetString().ShouldBe("0");
+        item.GetProperty("sparkline").GetArrayLength().ShouldBeGreaterThan(0);
+
+        var half = quantity / 2m;
+        using var sold = await client.SendAsync(
+            ComplianceTestUsers.Post(
+                "/api/v1/practice/orders",
+                new
+                {
+                    instrumentId = _instrumentId,
+                    side = "sell",
+                    type = "market",
+                    quantity = half.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                },
+                "life-sell-1").Auth(token),
+            TestContext.Current.CancellationToken);
+        sold.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var sellData = await DataAsync(sold);
+        sellData.GetProperty("state").GetString().ShouldBe("filled");
+        sellData.GetProperty("realizedGain").ValueKind.ShouldBe(JsonValueKind.String);
+
+        using var positionsAfterSell = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/positions").Auth(token),
+            TestContext.Current.CancellationToken);
+        positionsAfterSell.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var afterSell = (await DataAsync(positionsAfterSell)).GetProperty("items").EnumerateArray()
+            .Single(entry => entry.GetProperty("instrumentId").GetString() == _instrumentId);
+        afterSell.GetProperty("availableQuantity").GetString()
+            .ShouldBe((quantity - half).ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture));
+
+        using var sells = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/orders?side=sell").Auth(token),
+            TestContext.Current.CancellationToken);
+        sells.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await DataAsync(sells)).GetProperty("items").EnumerateArray()
+            .ShouldAllBe(entry => entry.GetProperty("side").GetString() == "sell");
+
+        using var otherInstrument = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/orders?instrumentId=instr-none").Auth(token),
+            TestContext.Current.CancellationToken);
+        otherInstrument.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await DataAsync(otherInstrument)).GetProperty("items").GetArrayLength().ShouldBe(0);
+
+        using var badSide = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/orders?side=hold").Auth(token),
+            TestContext.Current.CancellationToken);
+        badSide.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Catalog_Importer_Rejects_Practice_Prefixed_Asset_Codes()
     {
         var suffix = CatalogImportTestData.Suffix();

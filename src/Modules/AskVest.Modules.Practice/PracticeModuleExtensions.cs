@@ -31,6 +31,7 @@ public static class PracticeModuleExtensions
         services.AddScoped<Services.PracticeAssetResolver>();
         services.AddScoped<Services.PracticeEventWriter>();
         services.AddScoped<Services.PracticeOrderService>();
+        services.AddScoped<Services.IPracticeExecutor, Services.PracticeQuoteExecutor>();
         services.AddScoped<Services.PracticeContractService>();
         services.AddScoped<Contracts.IPractice>(provider =>
             provider.GetRequiredService<Services.PracticeContractService>());

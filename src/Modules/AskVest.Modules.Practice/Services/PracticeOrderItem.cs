@@ -14,6 +14,7 @@ internal sealed record PracticeOrderItem(
     decimal? FillPrice,
     decimal? CashAmount,
     decimal? Fee,
+    decimal? RealizedGain,
     DateTimeOffset? PriceAsOf,
     string? PriceLabel,
     string? PriceSession,

@@ -1,0 +1,113 @@
+>>> GET /api/v1/health/live
+<<< 404
+{"success":false,"message":"The route was not found.","data":null,"error":{"code":"route.not_found","details":null},"correlationId":"01a22ecc9e3373879092218e7542bdf0"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p6-signup-1796081491
+>>> body: {"email":"practice-1796081491@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22ecc9e8370588be5f52c1687d6b0"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p6-verify-1796081491
+>>> body: {"email":"practice-1796081491@smoke.test","code":"801988"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22eccb23c7d11b15596107e9d9976"}
+
+>>> login ok, token acquired
+=== eligibility: accept practice documents + country ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false}]},"error":null,"correlationId":"01a22eccba567833938c6ee9c80f09d2"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p6-consents-1796081491
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22eccbcbb7af7a0759b503d9d146a"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p6-country-1796081491
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a22eccbdda7339b6db7f9f37960f9a"}
+
+>>> GET /api/v1/compliance/eligibility
+<<< 200
+{"success":true,"message":"Eligibility retrieved.","data":{"practiceAllowed":true,"realAllowed":false,"kycStatus":"NotStarted","blockers":{"practice":[],"real":[{"code":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"code":"kyc_required","message":"Identity verification has not been started."},{"code":"learning_required","message":"Complete the required lessons: what-you-own."}]}},"error":null,"correlationId":"01a22eccbf39789e988d473c25ff0003"}
+
+=== market data scenario + instrument ===
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: p6-scenario-1796081491
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22eccc05e72c98ce9925046f630a1"}
+
+>>> GET /api/v1/marketdata/explore?limit=10
+<<< 200
+{"success":true,"message":"Instruments loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-aapl","price":"79.440000000000000000","currency":"USD","asOf":"2026-11-30T23:31:40.3011030Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.140000000000000000","dailyChangePercent":"0.1765"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-global-etf","price":"87.190000000000000000","currency":"USD","asOf":"2026-11-30T23:31:40.3011030Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.090000000000000000","dailyChangePercent":"0.1033"}},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-hostile-fixture","price":"42.640000000000000000","currency":"USD","asOf":"2026-11-30T23:31:40.3011030Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"42.600000000000000000","dailyChange":"0.040000000000000000","dailyChangePercent":"0.0939"}},{"instrumentId":"sample-nvda","symbol":"SNVDA","name":"SampleNvda Corporation (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-nvda","price":"31.710000000000000000","currency":"USD","asOf":"2026-11-30T23:31:40.3011030Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"31.700000000000000000","dailyChange":"0.010000000000000000","dailyChangePercent":"0.0315"}}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22eccc0dc7bf796b872e5260fe7b6"}
+
+>>> instrument: sample-aapl
+=== practice account ===
+>>> POST /api/v1/practice/account  Idempotency-Key: p6-account-1796081491
+>>> body: {}
+<<< 200
+{"success":true,"message":"Practice account ready.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-11-30T23:31:44.4872940Z"},"error":null,"correlationId":"01a22eccc26d76c89e6b4574af141f82"}
+
+>>> GET /api/v1/practice/account
+<<< 200
+{"success":true,"message":"Practice account loaded.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-11-30T23:31:44.4872940Z"},"error":null,"correlationId":"01a22eccc7377a628639475f9b5d95d4"}
+
+=== buy 100 USD of sample-aapl ===
+>>> POST /api/v1/practice/orders  Idempotency-Key: p6-buy-1-1796081491
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"100"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22ecc-c8e2-765c-ad1c-dfc84570d495","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"100","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"1.258811","fillPrice":"79.44","cashAmount":"100.499946","fee":"0.5","realizedGain":null,"priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:42.5631151Z","filledAt":"2026-11-30T23:31:42.5631151Z","cancelledAt":null},"error":null,"correlationId":"01a22eccc7c27a07b2599d11d281e2dd"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p6-buy-1-1796081491
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"100"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22ecc-c8e2-765c-ad1c-dfc84570d495","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"100","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"1.258811","fillPrice":"79.44","cashAmount":"100.499946","fee":"0.5","realizedGain":null,"priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:42.5631151Z","filledAt":"2026-11-30T23:31:42.5631151Z","cancelledAt":null},"error":null,"correlationId":"01a22eccc7c27a07b2599d11d281e2dd"}
+
+>>> order 01a22ecc-c8e2-765c-ad1c-dfc84570d495 filled quantity 1.258811
+=== positions: cost basis, returns, sparkline ===
+>>> GET /api/v1/practice/positions
+<<< 200
+{"success":true,"message":"Practice positions loaded.","data":{"cash":"9899.500054","items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","availableQuantity":"1.258811","heldQuantity":"0","price":"79.44","priceLabel":"live","marketValue":"100.00","averageCost":"79.8372","costBasis":"100.499946","unrealizedGain":"-0.5","unrealizedGainPercent":"-0.497513","realizedGain":"0","sparkline":["79.36","79.34","79.43","79.51","79.4","79.38","79.48","79.4","79.4","79.52","79.38","79.45","79.33","79.42","79.46","79.38","79.32","79.36","79.49","79.44","79.34","79.51","79.5","79.39","79.45","79.3","79.31","79.36","79.48","79.51","79.47","79.34","79.43","79.35","79.52","79.5","79.39","79.45","79.31","79.36"]}]},"error":null,"correlationId":"01a22ecccd0d7eb4948c813a0999520e"}
+
+=== sell half the position ===
+>>> POST /api/v1/practice/orders  Idempotency-Key: p6-sell-1-1796081491
+>>> body: {"instrumentId":"sample-aapl","side":"sell","type":"market","quantity":"0.6294055"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22ecc-cfeb-7d3a-aeaf-99bb5bf011ea","instrumentId":"sample-aapl","side":"sell","type":"market","state":"filled","requestedAmount":null,"requestedQuantity":"0.629405","sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"49.749933","fee":"0.25","realizedGain":"-0.5","priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:44.4129276Z","filledAt":"2026-11-30T23:31:44.4129276Z","cancelledAt":null},"error":null,"correlationId":"01a22ecccf947a53815308e81db051c4"}
+
+=== positions after partial sell ===
+>>> GET /api/v1/practice/positions
+<<< 200
+{"success":true,"message":"Practice positions loaded.","data":{"cash":"9949.249987","items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","availableQuantity":"0.629406","heldQuantity":"0","price":"79.44","priceLabel":"live","marketValue":"50.00","averageCost":"79.8372","costBasis":"50.250013","unrealizedGain":"-0.25","unrealizedGainPercent":"-0.497512","realizedGain":"-0.5","sparkline":["79.36","79.34","79.43","79.51","79.4","79.38","79.48","79.4","79.4","79.52","79.38","79.45","79.33","79.42","79.46","79.38","79.32","79.36","79.49","79.44","79.34","79.51","79.5","79.39","79.45","79.3","79.31","79.36","79.48","79.51","79.47","79.34","79.43","79.35","79.52","79.5","79.39","79.45","79.31","79.36"]}]},"error":null,"correlationId":"01a22eccd0f1772f85bdef9be8e3e921"}
+
+=== order history filters ===
+>>> GET /api/v1/practice/orders?side=sell
+<<< 200
+{"success":true,"message":"Practice orders loaded.","data":{"items":[{"id":"01a22ecc-cfeb-7d3a-aeaf-99bb5bf011ea","instrumentId":"sample-aapl","side":"sell","type":"market","state":"filled","requestedAmount":null,"requestedQuantity":"0.629405","sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"49.749933","fee":"0.25","realizedGain":"-0.5","priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:44.4129270Z","filledAt":"2026-11-30T23:31:44.4129270Z","cancelledAt":null}],"nextCursor":null,"hasMore":false,"limit":20},"error":null,"correlationId":"01a22eccd15e766291cfe9cbd81d62b1"}
+
+>>> GET /api/v1/practice/orders?instrumentId=sample-aapl
+<<< 200
+{"success":true,"message":"Practice orders loaded.","data":{"items":[{"id":"01a22ecc-cfeb-7d3a-aeaf-99bb5bf011ea","instrumentId":"sample-aapl","side":"sell","type":"market","state":"filled","requestedAmount":null,"requestedQuantity":"0.629405","sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"49.749933","fee":"0.25","realizedGain":"-0.5","priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:44.4129270Z","filledAt":"2026-11-30T23:31:44.4129270Z","cancelledAt":null},{"id":"01a22ecc-c8e2-765c-ad1c-dfc84570d495","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"100","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"1.258811","fillPrice":"79.44","cashAmount":"100.499946","fee":"0.5","realizedGain":null,"priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:42.5631150Z","filledAt":"2026-11-30T23:31:42.5631150Z","cancelledAt":null}],"nextCursor":null,"hasMore":false,"limit":20},"error":null,"correlationId":"01a22eccd23d7b4ba7247da469b61571"}
+
+>>> GET /api/v1/practice/orders?side=hold
+<<< 400
+{"success":false,"message":"The order filter is not recognized.","data":null,"error":{"code":"validation.failed","details":[{"field":"side","message":"The filter value is not recognized."}]},"correlationId":"01a22eccd28e7d0da22e2cf86251ebfb"}
+
+>>> GET /api/v1/practice/orders?limit=1
+<<< 200
+{"success":true,"message":"Practice orders loaded.","data":{"items":[{"id":"01a22ecc-cfeb-7d3a-aeaf-99bb5bf011ea","instrumentId":"sample-aapl","side":"sell","type":"market","state":"filled","requestedAmount":null,"requestedQuantity":"0.629405","sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"49.749933","fee":"0.25","realizedGain":"-0.5","priceAsOf":"2026-11-30T23:31:40.3011030Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-11-30T23:31:44.4129270Z","filledAt":"2026-11-30T23:31:44.4129270Z","cancelledAt":null}],"nextCursor":"MjAyNi0xMS0zMFQyMzozMTo0NC40MTI5MjcwKzAwOjAwfDAxYTIyZWNjLWNmZWItN2QzYS1hZWFmLTk5YmI1YmYwMTFlYQ","hasMore":true,"limit":1},"error":null,"correlationId":"01a22eccd2f972e19ebc36eb0dbfb513"}
+
+=== sell more than held is refused ===
+>>> POST /api/v1/practice/orders  Idempotency-Key: p6-sell-big-1796081491
+>>> body: {"instrumentId":"sample-aapl","side":"sell","type":"market","quantity":"999999"}
+<<< 422
+{"success":false,"message":"The sell quantity exceeds the available practice position.","data":null,"error":{"code":"practice.insufficient_position","details":null},"correlationId":"01a22eccd36b771ea94475f54958c8d4"}
+
+=== balances ===
+>>> GET /api/v1/practice/balances
+<<< 200
+{"success":true,"message":"Balances loaded.","data":[{"asset":"P.SAPL","available":"0.629406","held":"0"},{"asset":"USD","available":"9949.249987","held":"0"}],"error":null,"correlationId":"01a22eccd43172f69a4f8dce52bbea06"}
+
+=== done ===

@@ -215,6 +215,11 @@ namespace AskVest.Modules.Practice.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("price_session");
 
+                    b.Property<decimal?>("RealizedGain")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)")
+                        .HasColumnName("realized_gain");
+
                     b.Property<decimal?>("RequestedAmount")
                         .HasPrecision(38, 18)
                         .HasColumnType("numeric(38,18)")

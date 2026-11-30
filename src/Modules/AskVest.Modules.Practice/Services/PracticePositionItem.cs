@@ -8,7 +8,13 @@ internal sealed record PracticePositionItem(
     decimal HeldQuantity,
     decimal? Price,
     string? PriceLabel,
-    decimal? MarketValue);
+    decimal? MarketValue,
+    decimal? AverageCost,
+    decimal? CostBasis,
+    decimal? UnrealizedGain,
+    decimal? UnrealizedGainPercent,
+    decimal RealizedGain,
+    IReadOnlyList<decimal> Sparkline);
 
 internal sealed record PracticePositions(
     decimal Cash,

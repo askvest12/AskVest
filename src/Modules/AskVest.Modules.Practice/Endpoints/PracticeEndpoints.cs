@@ -145,6 +145,12 @@ public static class PracticeEndpoints
                 price = item.Price is { } price ? Money(price) : null,
                 priceLabel = item.PriceLabel,
                 marketValue = item.MarketValue is { } value ? Money2(value) : null,
+                averageCost = item.AverageCost is { } average ? Money(average) : null,
+                costBasis = item.CostBasis is { } basis ? Money(basis) : null,
+                unrealizedGain = item.UnrealizedGain is { } unrealized ? Money(unrealized) : null,
+                unrealizedGainPercent = item.UnrealizedGainPercent is { } percent ? Money(percent) : null,
+                realizedGain = Money(item.RealizedGain),
+                sparkline = item.Sparkline.Select(point => Money(point)).ToList(),
             }),
         };
         return PracticeResults.Ok(data, "Practice positions loaded.", httpContext);
@@ -169,6 +175,9 @@ public static class PracticeEndpoints
         HttpContext httpContext,
         PracticeOrderService orders,
         string? state,
+        string? side,
+        string? type,
+        string? instrumentId,
         string? cursor,
         int? limit,
         CancellationToken cancellationToken)
@@ -176,6 +185,9 @@ public static class PracticeEndpoints
         var page = await orders.ListAsync(
             CurrentUserId(httpContext),
             state,
+            side,
+            type,
+            instrumentId,
             Math.Clamp(limit ?? PageRequest.DefaultLimit, 1, PageRequest.MaxLimit),
             cursor,
             cancellationToken);
@@ -260,6 +272,7 @@ public static class PracticeEndpoints
             fillPrice = item.FillPrice is { } fill ? Money(fill) : null,
             cashAmount = item.CashAmount is { } cash ? Money(cash) : null,
             fee = item.Fee is { } fee ? Money(fee) : null,
+            realizedGain = item.RealizedGain is { } realized ? Money(realized) : null,
             priceAsOf = item.PriceAsOf,
             priceLabel = item.PriceLabel,
             priceSession = item.PriceSession,

@@ -30,6 +30,7 @@ internal sealed class PracticeOrderService(
     ITransactionScope scope,
     IOutbox outbox,
     PracticeEventWriter events,
+    IPracticeExecutor executor,
     ILogger<PracticeOrderService> logger)
 {
     internal const string OrderFilledMessageType = "PracticeOrderFilled";
@@ -216,6 +217,9 @@ internal sealed class PracticeOrderService(
     public async Task<Result<PageResult<PracticeOrderItem>>> ListAsync(
         Guid userId,
         string? state,
+        string? side,
+        string? type,
+        string? instrumentId,
         int limit,
         string? cursor,
         CancellationToken cancellationToken)
@@ -239,6 +243,20 @@ internal sealed class PracticeOrderService(
             }
         }
 
+        var sideFilter = ParseSideFilter(side);
+        if (sideFilter.IsFailure)
+        {
+            return Result.Failure<PageResult<PracticeOrderItem>>(sideFilter.Error!);
+        }
+
+        var typeFilter = ParseTypeFilter(type);
+        if (typeFilter.IsFailure)
+        {
+            return Result.Failure<PageResult<PracticeOrderItem>>(typeFilter.Error!);
+        }
+
+        var instrumentFilter = string.IsNullOrWhiteSpace(instrumentId) ? null : instrumentId.Trim();
+
         var hasCursor = TryDecodeCursor(cursor, out var cursorAt, out var cursorId);
         var connection = db.Database.GetDbConnection();
         var closeConnection = connection.State != ConnectionState.Open;
@@ -252,6 +270,9 @@ internal sealed class PracticeOrderService(
             SELECT id, created_at FROM practice.practice_orders
             WHERE user_id = @userId
               AND (@state::text IS NULL OR state = @state::text)
+              AND (@side::text IS NULL OR side = @side::text)
+              AND (@type::text IS NULL OR type = @type::text)
+              AND (@instrumentId::text IS NULL OR instrument_id = @instrumentId::text)
               AND (@hasCursor = FALSE
                    OR created_at < @cursorAt::timestamptz
                    OR (created_at = @cursorAt::timestamptz AND id < @cursorId::uuid))
@@ -260,6 +281,9 @@ internal sealed class PracticeOrderService(
             """;
         AddParameter(command, "userId", userId);
         AddParameter(command, "state", stateFilter is null ? (object)DBNull.Value : PracticeText.ToDb(stateFilter.Value));
+        AddParameter(command, "side", sideFilter.Value is null ? (object)DBNull.Value : PracticeText.ToDb(sideFilter.Value.Value));
+        AddParameter(command, "type", typeFilter.Value is null ? (object)DBNull.Value : PracticeText.ToDb(typeFilter.Value.Value));
+        AddParameter(command, "instrumentId", instrumentFilter is null ? (object)DBNull.Value : instrumentFilter);
         AddParameter(command, "hasCursor", hasCursor);
         AddParameter(command, "cursorAt", hasCursor ? cursorAt : (object)DBNull.Value);
         AddParameter(command, "cursorId", hasCursor ? cursorId : (object)DBNull.Value);
@@ -309,34 +333,16 @@ internal sealed class PracticeOrderService(
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var amount = parsed.Amount!.Value;
-        if (amount < options.Value.MinOrderAmount)
-        {
-            return Result.Failure<PracticeOrder>(OrderInvalid("amount_below_minimum"));
-        }
-
-        if (amount > options.Value.MaxOrderAmount)
-        {
-            return Result.Failure<PracticeOrder>(OrderInvalid("amount_above_maximum"));
-        }
-
-        var computation = PracticeOrderMath.ComputeBuy(
-            amount, price.Price!.Value, options.Value.CreditsPerUsd,
-            options.Value.QuantityScale, options.Value.FeeBasisPoints);
-        if (computation.Quantity == 0m || computation.Cost == 0m)
-        {
-            return Result.Failure<PracticeOrder>(OrderInvalid("quantity_rounds_to_zero"));
-        }
-
         var orderId = Guid.CreateVersion7();
-        var journal = PracticeOrderFills.BuyFill(
-            orderId, userId, assetCode, computation.Quantity, computation.Cost, computation.Fee);
-        var posted = await ledger.PostJournalAsync(journal, cancellationToken);
-        if (posted.IsFailure)
+        var fill = await executor.FillMarketBuyAsync(
+            userId, parsed.InstrumentId, assetCode, parsed.Amount!.Value,
+            price, orderId, cancellationToken);
+        if (fill.IsFailure)
         {
-            return Result.Failure<PracticeOrder>(posted.Error!);
+            return Result.Failure<PracticeOrder>(fill.Error!);
         }
 
+        var outcome = fill.Value;
         var now = timeProvider.GetUtcNow();
         var order = new PracticeOrder
         {
@@ -346,16 +352,16 @@ internal sealed class PracticeOrderService(
             Side = PracticeOrderSide.Buy,
             Type = PracticeOrderType.Market,
             State = PracticeOrderState.Filled,
-            RequestedAmount = amount,
-            FilledQuantity = computation.Quantity,
-            FillPrice = price.Price.Value,
-            CashAmount = computation.Cost + computation.Fee,
-            Fee = computation.Fee,
+            RequestedAmount = parsed.Amount!.Value,
+            FilledQuantity = outcome.Quantity,
+            FillPrice = price.Price!.Value,
+            CashAmount = outcome.CashAmount,
+            Fee = outcome.Fee,
             PriceAsOf = price.AsOf,
             PriceLabel = price.Label,
             PriceSession = price.Session,
             IdempotencyKey = idempotencyKey,
-            FillJournalId = posted.Value.Id,
+            FillJournalId = outcome.JournalId,
             CreatedAt = now,
             FilledAt = now,
         };
@@ -477,7 +483,7 @@ internal sealed class PracticeOrderService(
 
             var mapping = await db.PracticeInstruments
                 .FirstOrDefaultAsync(row => row.InstrumentId == order.InstrumentId, cancellationToken);
-            if (mapping is null || order.RequestedQuantity is not { } quantity)
+            if (mapping is null || order.RequestedQuantity is null)
             {
                 await RollbackAsync(ownsScope, cancellationToken);
                 return Result.Failure<bool>(new Error(
@@ -486,29 +492,25 @@ internal sealed class PracticeOrderService(
                     ErrorType.BusinessRule));
             }
 
-            var computation = PracticeOrderMath.ComputeSell(
-                quantity, price.Price.Value, options.Value.CreditsPerUsd,
-                options.Value.FeeBasisPoints);
-            var fill = PracticeOrderFills.SellFill(
-                order.Id, order.UserId, mapping.AssetCode, quantity,
-                computation.Proceeds, computation.Fee, fromHeld: true);
-            var posted = await ledger.PostJournalAsync(fill, cancellationToken);
-            if (posted.IsFailure)
+            var fill = await executor.FillHeldSellAsync(order, mapping.AssetCode, price, cancellationToken);
+            if (fill.IsFailure)
             {
                 await RollbackAsync(ownsScope, cancellationToken);
-                return Result.Failure<bool>(posted.Error!);
+                return Result.Failure<bool>(fill.Error!);
             }
 
+            var outcome = fill.Value;
             var now = timeProvider.GetUtcNow();
             order.State = PracticeOrderState.Filled;
-            order.FilledQuantity = quantity;
+            order.FilledQuantity = outcome.Quantity;
             order.FillPrice = price.Price.Value;
-            order.CashAmount = computation.Proceeds - computation.Fee;
-            order.Fee = computation.Fee;
+            order.CashAmount = outcome.CashAmount;
+            order.Fee = outcome.Fee;
+            order.RealizedGain = outcome.RealizedGain;
             order.PriceAsOf = price.AsOf;
             order.PriceLabel = price.Label;
             order.PriceSession = price.Session;
-            order.FillJournalId = posted.Value.Id;
+            order.FillJournalId = outcome.JournalId;
             order.FilledAt = now;
             events.Write(order.UserId, PracticeEventType.StopTriggered, order.Id, null);
             await db.SaveChangesAsync(cancellationToken);
@@ -545,51 +547,16 @@ internal sealed class PracticeOrderService(
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var balances = await ledger.GetBalancesAsync(userId, Book.Practice, cancellationToken);
-        if (balances.IsFailure)
-        {
-            return Result.Failure<PracticeOrder>(balances.Error!);
-        }
-
-        var available = balances.Value
-            .FirstOrDefault(balance => balance.AssetCode == assetCode)?.Available ?? 0m;
-        var quantity = parsed.SellAll
-            ? available
-            : PracticeRounding.RoundQuantity(parsed.Quantity!.Value, options.Value.QuantityScale);
-        if (available <= 0m || quantity <= 0m || quantity > available)
-        {
-            return Result.Failure<PracticeOrder>(new Error(
-                ErrorCodes.PracticeInsufficientPosition,
-                "The sell quantity exceeds the available practice position.",
-                ErrorType.BusinessRule));
-        }
-
-        var computation = PracticeOrderMath.ComputeSell(
-            quantity, price.Price!.Value, options.Value.CreditsPerUsd,
-            options.Value.FeeBasisPoints);
-        if (computation.Proceeds < options.Value.MinOrderAmount
-            || computation.Proceeds > options.Value.MaxOrderAmount)
-        {
-            return Result.Failure<PracticeOrder>(OrderInvalid(
-                computation.Proceeds < options.Value.MinOrderAmount
-                    ? "proceeds_below_minimum"
-                    : "proceeds_above_maximum"));
-        }
-
-        if (computation.Proceeds == 0m)
-        {
-            return Result.Failure<PracticeOrder>(OrderInvalid("proceeds_round_to_zero"));
-        }
-
         var orderId = Guid.CreateVersion7();
-        var journal = PracticeOrderFills.SellFill(
-            orderId, userId, assetCode, quantity, computation.Proceeds, computation.Fee, fromHeld: false);
-        var posted = await ledger.PostJournalAsync(journal, cancellationToken);
-        if (posted.IsFailure)
+        var fill = await executor.FillMarketSellAsync(
+            userId, parsed.InstrumentId, assetCode,
+            parsed.Quantity, parsed.SellAll, price, orderId, cancellationToken);
+        if (fill.IsFailure)
         {
-            return Result.Failure<PracticeOrder>(posted.Error!);
+            return Result.Failure<PracticeOrder>(fill.Error!);
         }
 
+        var outcome = fill.Value;
         var now = timeProvider.GetUtcNow();
         var order = new PracticeOrder
         {
@@ -599,17 +566,18 @@ internal sealed class PracticeOrderService(
             Side = PracticeOrderSide.Sell,
             Type = PracticeOrderType.Market,
             State = PracticeOrderState.Filled,
-            RequestedQuantity = parsed.SellAll ? null : quantity,
+            RequestedQuantity = parsed.SellAll ? null : outcome.Quantity,
             SellAll = parsed.SellAll,
-            FilledQuantity = quantity,
-            FillPrice = price.Price.Value,
-            CashAmount = computation.Proceeds - computation.Fee,
-            Fee = computation.Fee,
+            FilledQuantity = outcome.Quantity,
+            FillPrice = price.Price!.Value,
+            CashAmount = outcome.CashAmount,
+            Fee = outcome.Fee,
+            RealizedGain = outcome.RealizedGain,
             PriceAsOf = price.AsOf,
             PriceLabel = price.Label,
             PriceSession = price.Session,
             IdempotencyKey = idempotencyKey,
-            FillJournalId = posted.Value.Id,
+            FillJournalId = outcome.JournalId,
             CreatedAt = now,
             FilledAt = now,
         };
@@ -780,6 +748,7 @@ internal sealed class PracticeOrderService(
             order.FillPrice,
             order.CashAmount,
             order.Fee,
+            order.RealizedGain,
             order.PriceAsOf,
             order.PriceLabel,
             order.PriceSession,
@@ -787,6 +756,43 @@ internal sealed class PracticeOrderService(
             order.CreatedAt,
             order.FilledAt,
             order.CancelledAt);
+
+    private static Result<PracticeOrderSide?> ParseSideFilter(string? side)
+    {
+        if (string.IsNullOrWhiteSpace(side))
+        {
+            return Result.Success<PracticeOrderSide?>(null);
+        }
+
+        return side.Trim().ToLowerInvariant() switch
+        {
+            "buy" => Result.Success<PracticeOrderSide?>(PracticeOrderSide.Buy),
+            "sell" => Result.Success<PracticeOrderSide?>(PracticeOrderSide.Sell),
+            _ => Result.Failure<PracticeOrderSide?>(FilterInvalid("side")),
+        };
+    }
+
+    private static Result<PracticeOrderType?> ParseTypeFilter(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type))
+        {
+            return Result.Success<PracticeOrderType?>(null);
+        }
+
+        return type.Trim().ToLowerInvariant() switch
+        {
+            "market" => Result.Success<PracticeOrderType?>(PracticeOrderType.Market),
+            "stop_loss" => Result.Success<PracticeOrderType?>(PracticeOrderType.StopLoss),
+            _ => Result.Failure<PracticeOrderType?>(FilterInvalid("type")),
+        };
+    }
+
+    private static Error FilterInvalid(string field)
+        => new(
+            ErrorCodes.ValidationFailed,
+            "The order filter is not recognized.",
+            ErrorType.Validation,
+            [new ValidationFailure(field, "The filter value is not recognized.")]);
 
     private static bool TryDecodeCursor(string? cursor, out DateTimeOffset createdAt, out Guid orderId)
     {

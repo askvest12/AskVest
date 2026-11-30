@@ -57,13 +57,14 @@ public static class CatalogEndpoints
             {
                 "stock" => InstrumentKind.Stock,
                 "etf" => InstrumentKind.Etf,
+                "tbill" => InstrumentKind.TBill,
                 _ => null,
             };
             if (parsedKind is null)
             {
                 return CatalogResults.Error(new Error(
                     ErrorCodes.ValidationFailed,
-                    "The kind filter must be 'stock' or 'etf'.",
+                    "The kind filter must be 'stock', 'etf' or 'tbill'.",
                     ErrorType.Validation), httpContext);
             }
         }

@@ -20,6 +20,8 @@ public interface ICatalog
 
     Task<IReadOnlyList<CatalogInstrument>> ListActiveInstrumentsAsync(CancellationToken cancellationToken = default);
 
+    Task<IReadOnlySet<string>> ListTokenizedInstrumentIdsAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CatalogToken>> ListListedTokensForChainAsync(string chainId, CancellationToken cancellationToken = default);
 
     Task<CatalogChain?> FindChainAsync(string chainId, CancellationToken cancellationToken = default);

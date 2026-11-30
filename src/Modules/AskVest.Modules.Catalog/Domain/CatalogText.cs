@@ -36,6 +36,7 @@ internal static class CatalogText
     {
         InstrumentKind.Stock => "stock",
         InstrumentKind.Etf => "etf",
+        InstrumentKind.TBill => "tbill",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
     };
 
@@ -43,6 +44,7 @@ internal static class CatalogText
     {
         "stock" => InstrumentKind.Stock,
         "etf" => InstrumentKind.Etf,
+        "tbill" => InstrumentKind.TBill,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
     };
 

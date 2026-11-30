@@ -26,6 +26,9 @@ internal sealed class StubCatalog : ICatalog
     public Task<CatalogTokenDisclosure?> FindTokenDisclosureAsync(Guid tokenId, CancellationToken cancellationToken = default)
         => Task.FromResult(Disclosure is not null && Disclosure.TokenId == tokenId ? Disclosure : null);
 
+    public Task<IReadOnlySet<string>> ListTokenizedInstrumentIdsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
+
     public int ListCalls { get; private set; }
 
     public Task<IReadOnlyList<CatalogInstrument>> ListActiveInstrumentsAsync(CancellationToken cancellationToken = default)

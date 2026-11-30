@@ -33,6 +33,14 @@ public sealed class MarketDataOptions
 
     public Dictionary<string, string> SymbolOverrides { get; } = new(StringComparer.Ordinal);
 
+    public Collection<string> Popular { get; } = [];
+
+    public Dictionary<string, ExchangeHoursOptions> Exchanges { get; } = new(StringComparer.Ordinal);
+
+    public int MaxStreamSymbols { get; set; } = 20;
+
+    public int StreamHeartbeatSeconds { get; set; } = 15;
+
     public Collection<CandleIntervalOptions> CandleIntervals { get; } = [];
 
     public FakeProviderOptions Fake { get; set; } = new();
@@ -47,6 +55,7 @@ public sealed class MarketDataOptions
         CandleIntervals.Add(new CandleIntervalOptions { Interval = "15m", MaxRangeDays = 7, MaxCandles = 500, OpenCacheSeconds = 120 });
         CandleIntervals.Add(new CandleIntervalOptions { Interval = "1h", MaxRangeDays = 60, MaxCandles = 500, OpenCacheSeconds = 300 });
         CandleIntervals.Add(new CandleIntervalOptions { Interval = "1d", MaxRangeDays = 1826, MaxCandles = 500, OpenCacheSeconds = 3600 });
+        CandleIntervals.Add(new CandleIntervalOptions { Interval = "1wk", MaxRangeDays = 3500, MaxCandles = 500, OpenCacheSeconds = 86400 });
     }
 
     public static IValidateOptions<MarketDataOptions> Validator { get; } = new MarketDataOptionsValidator();
@@ -78,8 +87,34 @@ public sealed class MarketDataOptions
             Check(options.MaxFractionalDigits is >= 0 and <= 18, "MarketData:MaxFractionalDigits must be between 0 and 18.");
             Check(options.ProviderTimeoutSeconds is >= 1 and <= 60, "MarketData:ProviderTimeoutSeconds must be between 1 and 60.");
             Check(options.RequestsPerMinute > 0, "MarketData:RequestsPerMinute must be positive.");
+            Check(options.MaxStreamSymbols is >= 1 and <= 100,
+                "MarketData:MaxStreamSymbols must be between 1 and 100.");
+            Check(options.StreamHeartbeatSeconds is >= 5 and <= 120,
+                "MarketData:StreamHeartbeatSeconds must be between 5 and 120.");
             Check(options.SymbolOverrides.Values.All(v => !string.IsNullOrWhiteSpace(v)),
                 "MarketData:SymbolOverrides values must not be empty.");
+
+            foreach (var (exchange, hours) in options.Exchanges)
+            {
+                var label = $"MarketData:Exchanges:{exchange}";
+                Check(!string.IsNullOrWhiteSpace(hours.TimeZone), $"{label}:TimeZone is required.");
+                if (!string.IsNullOrWhiteSpace(hours.TimeZone))
+                {
+                    try
+                    {
+                        _ = TimeZoneInfo.FindSystemTimeZoneById(hours.TimeZone);
+                    }
+                    catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+                    {
+                        failures.Add($"{label}:TimeZone '{hours.TimeZone}' is not a known time zone.");
+                    }
+                }
+
+                Check(TimeSpan.TryParse(hours.Open, out _) && TimeSpan.TryParse(hours.Close, out _),
+                    $"{label}: Open and Close must be valid times.");
+                Check(hours.Days.Count > 0 && hours.Days.All(day => day is >= 1 and <= 7),
+                    $"{label}: Days must list ISO day numbers between 1 and 7.");
+            }
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             Check(options.CandleIntervals.Count > 0, "MarketData:CandleIntervals needs at least one interval.");

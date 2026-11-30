@@ -14,4 +14,5 @@ public sealed record CatalogInstrument(
     string QuoteCurrency,
     string? Sector,
     string Status,
-    string? ShortDescription);
+    string? ShortDescription,
+    string? LogoLink = null);

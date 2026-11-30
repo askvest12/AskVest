@@ -21,6 +21,7 @@ internal sealed class PricePoller(
     NpgsqlDataSource dataSource,
     TimeProvider timeProvider,
     IMarketDataProvider provider,
+    PriceStreamHub streamHub,
     ILogger<PricePoller> logger) : BackgroundService
 {
     internal const long AdvisoryLockKey = 2025110801L;
@@ -207,6 +208,7 @@ internal sealed class PricePoller(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        streamHub.Publish(stats.AppliedInstrumentIds);
     }
 
     private async Task<ProviderQuotesResult> FetchQuotesAsync(
@@ -270,6 +272,7 @@ internal sealed class PricePoller(
             if (row is null)
             {
                 stats.QuotesApplied++;
+                stats.AppliedInstrumentIds.Add(instrument.Id);
                 db.LatestPrices.Add(new LatestPrice
                 {
                     SubjectType = MarketDataVocabulary.SubjectInstrument,
@@ -307,6 +310,7 @@ internal sealed class PricePoller(
                 case OutlierDecision.ConfirmedSuspect:
                 case OutlierDecision.DiscardedSuspect:
                     stats.QuotesApplied++;
+                    stats.AppliedInstrumentIds.Add(instrument.Id);
                     ApplyAccepted(row, quote, quoteSession, capabilities, provider.ProviderKey, now);
                     logger.LogWarning(
                         "Market price suspect {Decision} for instrument {InstrumentId}.",
@@ -315,6 +319,7 @@ internal sealed class PricePoller(
                     break;
                 default:
                     stats.QuotesApplied++;
+                    stats.AppliedInstrumentIds.Add(instrument.Id);
                     ApplyAccepted(row, quote, quoteSession, capabilities, provider.ProviderKey, now);
                     break;
             }
@@ -400,6 +405,7 @@ internal sealed class PricePoller(
         public int BatchesSucceeded { get; set; }
         public int BatchesFailed { get; set; }
         public int QuotesApplied { get; set; }
+        public List<string> AppliedInstrumentIds { get; } = [];
         public int QuotesRejected { get; set; }
         public int QuotesHeld { get; set; }
         public int UnknownSymbols { get; set; }

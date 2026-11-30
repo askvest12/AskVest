@@ -75,10 +75,11 @@ public sealed class FakeMarketDataProviderTests
     }
 
     [Fact]
-    public async Task Normal_Scenario_Has_No_Previous_Close()
+    public async Task Normal_Scenario_Reports_Previous_Close()
     {
         var result = await Create().GetLatestQuotesAsync(["EX:AAA"], TestContext.Current.CancellationToken);
-        result.Quotes[0].PreviousClose.ShouldBeNull();
+        result.Quotes[0].PreviousClose.ShouldNotBeNull();
+        result.Quotes[0].PreviousClose!.Value.ShouldBeGreaterThan(0m);
     }
 
     [Fact]

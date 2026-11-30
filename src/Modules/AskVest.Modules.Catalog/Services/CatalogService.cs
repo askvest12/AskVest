@@ -90,6 +90,16 @@ internal sealed class CatalogService(
         return instruments.Select(ToContract).ToList();
     }
 
+    public async Task<IReadOnlySet<string>> ListTokenizedInstrumentIdsAsync(CancellationToken cancellationToken = default)
+    {
+        var ids = await db.Tokens.AsNoTracking()
+            .Where(t => t.Status == TokenStatus.Listed)
+            .Select(t => t.InstrumentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet(StringComparer.Ordinal);
+    }
+
     public async Task<IReadOnlyList<CatalogToken>> ListListedTokensForChainAsync(
         string chainId,
         CancellationToken cancellationToken = default)
@@ -169,7 +179,8 @@ internal sealed class CatalogService(
         instrument.QuoteCurrency,
         instrument.Sector,
         CatalogText.ToDb(instrument.Status),
-        instrument.ShortDescription);
+        instrument.ShortDescription,
+        instrument.LogoLink);
 
     internal static CatalogChain ToContract(Chain chain) => new(
         chain.Id,

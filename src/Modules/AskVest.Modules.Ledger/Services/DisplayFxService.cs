@@ -1,10 +1,43 @@
 using AskVest.Modules.Ledger.Configuration;
+using AskVest.Modules.Ledger.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace AskVest.Modules.Ledger.Services;
 
-internal sealed class DisplayFxService(IOptions<DisplayFxOptions> options)
+internal sealed class DisplayFxService(IOptions<DisplayFxOptions> options) : IDisplayFx
 {
+    public bool TryGetRate(string from, string to, out decimal rate)
+    {
+        rate = 0m;
+        var source = from.Trim().ToUpperInvariant();
+        var target = to.Trim().ToUpperInvariant();
+        if (source.Length == 0 || target.Length == 0)
+        {
+            return false;
+        }
+
+        if (source == target)
+        {
+            rate = 1m;
+            return true;
+        }
+
+        foreach (var (pair, value) in options.Value.Rates)
+        {
+            var parts = pair.Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 2
+                && string.Equals(parts[0], source, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(parts[1], target, StringComparison.OrdinalIgnoreCase)
+                && value > 0m)
+            {
+                rate = value;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public IReadOnlyList<DisplayFxRate> GetRates()
     {
         var currencies = new HashSet<string>(StringComparer.Ordinal);

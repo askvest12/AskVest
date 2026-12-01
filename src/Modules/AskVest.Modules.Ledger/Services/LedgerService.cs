@@ -97,6 +97,24 @@ internal sealed class LedgerService(
         return Result.Success<IReadOnlyList<LedgerBalance>>(balances);
     }
 
+    public async Task<Result<IReadOnlyList<Guid>>> GetActiveUserIdsAsync(
+        Book book,
+        CancellationToken cancellationToken = default)
+    {
+        var userIds = await db.JournalEntries.AsNoTracking()
+            .Where(entry => entry.Book == book)
+            .Join(
+                db.Accounts.AsNoTracking().Where(account =>
+                    account.OwnerType == AccountOwnerType.User
+                    && (account.Kind == AccountKind.UserAvailable || account.Kind == AccountKind.UserHeld)),
+                entry => entry.AccountId,
+                account => account.Id,
+                (entry, account) => account.OwnerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return Result.Success<IReadOnlyList<Guid>>(userIds);
+    }
+
     public async Task<Result<IReadOnlyList<LedgerAssetTotal>>> GetAssetTotalsAsync(
         Book book,
         CancellationToken cancellationToken = default)

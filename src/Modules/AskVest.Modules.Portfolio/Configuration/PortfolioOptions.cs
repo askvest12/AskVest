@@ -19,4 +19,12 @@ public sealed class PortfolioOptions
 
     [Range(0, 6)]
     public int DisplayDecimals { get; set; } = 2;
+
+    /// <summary>Minutes between intraday portfolio snapshot slots.</summary>
+    [Range(5, 240)]
+    public int SnapshotIntervalMinutes { get; set; } = 15;
+
+    /// <summary>UTC hour at which the end-of-day snapshot is captured.</summary>
+    [Range(0, 23)]
+    public int SnapshotEodHourUtc { get; set; } = 22;
 }

@@ -238,6 +238,10 @@ dotnet_diagnostic.CA1031.severity = none
 [src/Modules/AskVest.Modules.Assistant/Services/AssistantRetentionService.cs]
 dotnet_diagnostic.CA1031.severity = none
 
+# The snapshot job must survive any per-user failure and retry next cycle.
+[src/Modules/AskVest.Modules.Portfolio/Services/PortfolioSnapshotJob.cs]
+dotnet_diagnostic.CA1031.severity = none
+
 # Scenario restore in finally must not mask the journey's own failure.
 [tests/AskVest.SmokeTests/MarketDataSmokeTests.cs]
 dotnet_diagnostic.CA1031.severity = none

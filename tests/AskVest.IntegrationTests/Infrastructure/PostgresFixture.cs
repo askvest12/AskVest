@@ -2,6 +2,7 @@ using AskVest.Modules.Assistant.Persistence;
 using AskVest.Modules.Catalog.Persistence;
 using AskVest.Modules.Compliance.Persistence;
 using AskVest.Modules.Funding.Persistence;
+using AskVest.Modules.Insights.Persistence;
 using AskVest.Modules.Identity.Persistence;
 using AskVest.Modules.Learning.Persistence;
 using AskVest.Modules.Ledger.Persistence;
@@ -84,6 +85,7 @@ public sealed class PostgresFixture : IAsyncLifetime
                 connectionString => new TradingDbContext(TradingDbContextOptions.Create(connectionString)),
                 connectionString => new WalletsDbContext(WalletsDbContextOptions.Create(connectionString)),
                 connectionString => new FundingDbContext(FundingDbContextOptions.Create(connectionString)),
+                connectionString => new InsightsDbContext(InsightsDbContextOptions.Create(connectionString)),
             ]);
         if (applied.Count == 0)
         {

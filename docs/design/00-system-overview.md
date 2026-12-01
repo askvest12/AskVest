@@ -37,6 +37,7 @@ flowchart LR
 | Trading | 10 | quotes, real orders, order state machine |
 | Wallets | 11 | custody abstraction, addresses, signing requests |
 | Funding | 12 | deposits, conversion, withdrawals |
+| Insights | addon-13 | insight feed, ingestion, operator unpublish |
 | Notifications | 13 | channels, alerts, preferences |
 | Earn | 14 | opt-in positions, yield sources |
 | BackOffice | 15 | admin, audit log, reconciliation, feature flags |
@@ -115,6 +116,8 @@ Incoming deposits credit only when the destination is a stored user deposit addr
 Funding is the on-ramp and off-ramp: local currency deposits through a provider's account-transfer style instructions, stablecoin deposits credited as cash, internal currency conversion, and cash withdrawals to verified beneficiaries. It is where fraud, mistakes and regulation concentrate, so the Phase 10 and 11 rules apply in full: reserve before anything leaves, preview then bound PIN grant, submission separate from completion, never release on uncertainty, a firm quote is a one-time offer, and every state change is audited and emitted as an event. Added rules: every fee is shown before the user approves (there are no hidden fees or spreads); money that arrives but cannot be credited safely is quarantined with a reason for an operator, never refused silently and never credited blindly; only the user's own verified beneficiaries receive cash; and provider webhooks are untrusted until signature, timestamp and event id check out.
 
 The module contains no vendor, country or chain specific code: currencies, rails, countries, limits and fees are configuration, and funding and FX providers sit behind `IFundingProvider` and `IFxRateProvider` with deterministic fakes refused in Production. Stablecoins serve investing only: they can be deposited and converted but never withdrawn to external addresses, and the module is not a payments or remittance rail. Local currencies are ledger assets of kind `fiat` registered from configuration; `USD` is the trading cash asset and `USDC` the stablecoin cash asset.
+
+Insights (schema `insights`) is the market-insights feed. A hosted ingestion job pulls items through the `IInsightSource` seam (the deterministic fake is refused in Production), validates them, resolves ticker symbols to catalog instruments, stamps `percentMove` from the market data latest price for `price_move` items at publish time, and stores deduplicated rows keyed on `source_ref` and a normalized headline. Every card carries a mandatory `fact` or `interpretation` label; facts must carry a source link (check constraint). The feed is cursor-paginated with kind and instrument filters, a `personalized` mode that boosts items linked to the caller's real-book holdings and watchlist, a standing not-investment-advice disclaimer, and operator-only unpublish/republish through `IInsightsOperator` (no HTTP surface). The module never gives advice and stores no money facts.
 
 **Business risk:** conversions make AskVest the counterparty. Every conversion creates currency exposure between the quote and settlement inside the ledger; the configured spread and fee are the margin, and hedging is a backlog item pending real adapter research. The FX safety rules (max rate age, max jump per pair, disabled pairs, fail closed on provider error) bound the damage a bad rate can do.
 

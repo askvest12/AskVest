@@ -9,6 +9,7 @@
     <ProjectReference Include="..\AskVest.Modules.Ledger\AskVest.Modules.Ledger.csproj" />
     <ProjectReference Include="..\AskVest.Modules.Catalog\AskVest.Modules.Catalog.csproj" />
     <ProjectReference Include="..\AskVest.Modules.MarketData\AskVest.Modules.MarketData.csproj" />
+    <ProjectReference Include="..\AskVest.Modules.Notifications\AskVest.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

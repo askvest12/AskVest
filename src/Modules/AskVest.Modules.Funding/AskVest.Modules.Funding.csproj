@@ -7,6 +7,7 @@
     <ProjectReference Include="..\AskVest.Modules.Compliance\AskVest.Modules.Compliance.csproj" />
     <ProjectReference Include="..\AskVest.Modules.Identity\AskVest.Modules.Identity.csproj" />
     <ProjectReference Include="..\AskVest.Modules.Ledger\AskVest.Modules.Ledger.csproj" />
+    <ProjectReference Include="..\AskVest.Modules.Notifications\AskVest.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

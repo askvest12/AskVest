@@ -24,6 +24,7 @@ public sealed class TradingModuleBoundaryTests
                 "AskVest.Modules.Ledger",
                 "AskVest.Modules.Catalog",
                 "AskVest.Modules.MarketData",
+                "AskVest.Modules.Notifications",
             ]);
         Trading.GetReferencedAssemblies()
             .Select(a => a.Name!)

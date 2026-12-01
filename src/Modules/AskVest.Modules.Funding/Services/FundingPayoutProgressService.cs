@@ -28,7 +28,8 @@ internal sealed class FundingPayoutProgressService(
     ITransactionScope scope,
     IOutbox outbox,
     FundingEventWriter events,
-    ILogger<FundingPayoutProgressService> logger)
+    ILogger<FundingPayoutProgressService> logger,
+    AskVest.Modules.Notifications.Contracts.INotifications notifications)
 {
     /// <summary>Polls the provider for one submitted or reconciling withdrawal.</summary>
     public async Task ProcessAsync(Guid withdrawalId, CancellationToken cancellationToken)
@@ -153,11 +154,37 @@ internal sealed class FundingPayoutProgressService(
             }
 
             await CommitIfOwnerAsync(ownsScope, cancellationToken);
+            if (withdrawal.State is WithdrawalState.Completed or WithdrawalState.Failed
+                && withdrawal.State != from)
+            {
+                await NotifyWithdrawalAsync(withdrawal, withdrawal.State == WithdrawalState.Completed, cancellationToken);
+            }
         }
         catch
         {
             await RollbackAsync(ownsScope, cancellationToken);
             throw;
+        }
+    }
+
+    private async Task NotifyWithdrawalAsync(
+        FundingWithdrawal withdrawal, bool completed, CancellationToken cancellationToken)
+    {
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            withdrawal.UserId,
+            completed ? "withdrawal_completed" : "withdrawal_failed",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Funding,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Real,
+            completed ? "Withdrawal completed" : "Withdrawal failed",
+            completed
+                ? "Your withdrawal was completed."
+                : "Your withdrawal could not be completed. Open the app for details.",
+            "FundingWithdrawal",
+            withdrawal.Id.ToString("N"),
+            $"withdrawal:{withdrawal.Id:N}:{(completed ? "completed" : "failed")}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("Withdrawal notification write failed with {ErrorCode}.", notice.Error!.Code);
         }
     }
 

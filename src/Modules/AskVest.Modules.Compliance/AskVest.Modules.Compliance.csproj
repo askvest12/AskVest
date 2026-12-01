@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\AskVest.Platform\AskVest.Platform.csproj" />
     <ProjectReference Include="..\AskVest.Modules.Identity\AskVest.Modules.Identity.csproj" />
     <ProjectReference Include="..\AskVest.Modules.Learning\AskVest.Modules.Learning.csproj" />
+    <ProjectReference Include="..\AskVest.Modules.Notifications\AskVest.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

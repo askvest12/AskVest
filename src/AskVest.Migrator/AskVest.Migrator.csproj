@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Modules\AskVest.Modules.Wallets\AskVest.Modules.Wallets.csproj" />
     <ProjectReference Include="..\Modules\AskVest.Modules.Funding\AskVest.Modules.Funding.csproj" />
     <ProjectReference Include="..\Modules\AskVest.Modules.Insights\AskVest.Modules.Insights.csproj" />
+    <ProjectReference Include="..\Modules\AskVest.Modules.Notifications\AskVest.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

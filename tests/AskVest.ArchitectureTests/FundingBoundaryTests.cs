@@ -22,6 +22,7 @@ public sealed class FundingModuleBoundaryTests
                 "AskVest.Modules.Compliance",
                 "AskVest.Modules.Identity",
                 "AskVest.Modules.Ledger",
+                "AskVest.Modules.Notifications",
             ]);
         Funding.GetReferencedAssemblies()
             .Select(a => a.Name!)

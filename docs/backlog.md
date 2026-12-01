@@ -36,3 +36,7 @@
 - Funding: cards and hosted payment pages, hedging for conversion exposure, USD treasury reserves tracking, stablecoin external withdrawals, tiered limits, statements and receipts, notifications for deposits and payouts, operator endpoints (Phase 15 builds them on the contract).
 - Compliance: issuer terms documents use the type convention `issuer_terms:{issuerId}`; the consent endpoint caps document types at 32 characters, so issuer ids longer than 19 characters need the cap revisited before real issuers onboard.
 - Compliance: real KYC and sanctions screening provider adapters replace the fakes once provider research picks vendors; the adapter contract is fixed in `docs/design/compliance.md`.
+- Observability: business gauges beyond trading (funding needs_reconciliation depth, outbox backlog, assistant budget hits) need module metric contracts; /metrics currently exposes HTTP counters plus trading gauges only.
+- Observability: no metrics retention, dashboards or paging integration; docs/alerting.md defines the scrape contract and suggested rules.
+- Load: scripts/load-probe.sh is a smoke-level probe; real capacity numbers need k6/locust against a staging environment.
+- T-bills: InstrumentKind.TBill exists as a catalog kind only. A ProsperaVest-style product needs tenor/yield/cooldown terms on instruments or a vault-share model; see phase-17 session notes.

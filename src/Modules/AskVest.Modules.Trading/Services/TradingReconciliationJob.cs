@@ -22,6 +22,8 @@ internal sealed class TradingReconciliationJob(
 {
     internal const long AdvisoryLockKey = 2026120113L;
 
+    private DateTimeOffset _lastRetentionAt = DateTimeOffset.MinValue;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -69,6 +71,17 @@ internal sealed class TradingReconciliationJob(
             await using var scope = scopeFactory.CreateAsyncScope();
             var service = scope.ServiceProvider.GetRequiredService<TradingReconciliationService>();
             await service.RunAsync(cancellationToken);
+            var now = timeProvider.GetUtcNow();
+            if (now - _lastRetentionAt >= TimeSpan.FromHours(20))
+            {
+                var deleted = await service.RunRetentionAsync(cancellationToken);
+                _lastRetentionAt = now;
+                if (deleted > 0 && logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation(
+                        "Trading reconciliation retention deleted {Count} old findings.", deleted);
+                }
+            }
         }
         finally
         {

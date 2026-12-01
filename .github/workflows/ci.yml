@@ -1,5 +1,13 @@
 name: ci
 
+# Manual-only for now: GitHub Actions minutes are exhausted on this repo's
+# plan. To make this official once billing allows, replace the block below
+# with:
+#   on:
+#     push:
+#       branches: [main]
+#     pull_request:
+#       branches: [main]
 on:
   workflow_dispatch:
 

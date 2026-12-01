@@ -8,6 +8,9 @@ managed or compose Postgres, migrator run out-of-band).
 
 - `GET /health/live` - process is up. `GET /health/ready` - dependencies (DB)
   reachable. Alert if ready fails for more than 2 consecutive minutes.
+- `GET /metrics` - Prometheus text exposition: uptime, per-route request
+  counters, trading reconciliation findings (24h) and active kill switches.
+  Suggested alert rules live in `docs/alerting.md`.
 - Structured logs carry a `correlationId` per request; search by it first.
 - Reconciliation findings land in `trading.reconciliation_findings` (gateway vs
   ledger) and funding states `needs_reconciliation`. Any new row is an alert.

@@ -117,7 +117,7 @@ public sealed class AssistantApiTests(PostgresFixture fixture) : IAsyncLifetime
         var text = data.GetProperty("text").GetString()!;
         text.ShouldNotBeNullOrWhiteSpace();
         data.GetProperty("policy").GetProperty("blocked").GetBoolean().ShouldBeFalse();
-        data.GetProperty("policy").GetProperty("version").GetString().ShouldBe("prompt-1");
+        data.GetProperty("policy").GetProperty("version").GetString().ShouldBe("prompt-2");
         data.GetProperty("disclosure").GetString().ShouldNotBeNullOrWhiteSpace();
 
         var citations = data.GetProperty("citations").EnumerateArray().ToList();

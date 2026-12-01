@@ -10,6 +10,7 @@ using AskVest.Modules.Assistant.Tools;
 using AskVest.Platform;
 using AskVest.SharedKernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace AskVest.Modules.Assistant.Services;
@@ -25,7 +26,8 @@ internal sealed class AssistantChatService(
     AssistantAgent agent,
     ITransactionScope scope,
     IOptions<AssistantOptions> options,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<AssistantChatService> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -71,11 +73,27 @@ internal sealed class AssistantChatService(
             }
         }
 
-        var history = conversation is null
-            ? []
-            : await LoadHistoryAsync(conversation.Id, settings.HistoryMessageCount, cancellationToken);
+        var safetyCategory = AssistantSafetyScreen.Classify(text);
+        AssistantTurnResult turn;
+        if (safetyCategory is not null)
+        {
+            turn = SafetyTurn(settings, safetyCategory);
+        }
+        else
+        {
+            var budget = await CheckTokenBudgetAsync(userId, settings, cancellationToken);
+            if (budget is not null)
+            {
+                await RecordAuditAsync(
+                    userId, conversation?.Id, null, budget.Outcome, settings, cancellationToken);
+                return AssistantSendResult.Fail(budget.Error, budget.RetryAfterSeconds);
+            }
 
-        var turn = await agent.RunAsync(history, text, userId, cancellationToken);
+            var history = conversation is null
+                ? []
+                : await LoadHistoryAsync(conversation.Id, settings.HistoryMessageCount, cancellationToken);
+            turn = await agent.RunAsync(history, text, userId, cancellationToken);
+        }
         var now = timeProvider.GetUtcNow();
         if (turn.Text is null)
         {
@@ -294,6 +312,141 @@ internal sealed class AssistantChatService(
             throw;
         }
     }
+
+    public async Task<int> DeleteAllConversationsAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var ownsScope = !scope.IsActive;
+        if (ownsScope)
+        {
+            await scope.BeginAsync(cancellationToken);
+        }
+
+        try
+        {
+            await AssistantScope.EnlistAsync(db, scope, cancellationToken);
+            var conversations = await db.Conversations
+                .Where(conversation => conversation.UserId == userId)
+                .ToListAsync(cancellationToken);
+            var conversationIds = conversations.Select(conversation => conversation.Id).ToList();
+            var messages = await db.Messages
+                .Where(message => conversationIds.Contains(message.ConversationId))
+                .ToListAsync(cancellationToken);
+            db.Messages.RemoveRange(messages);
+            db.Conversations.RemoveRange(conversations);
+            await db.SaveChangesAsync(cancellationToken);
+            if (ownsScope)
+            {
+                await scope.CommitAsync(cancellationToken);
+            }
+
+            return conversations.Count;
+        }
+        catch
+        {
+            await RollbackAsync(ownsScope, cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<AssistantStoredMessage?> GetAssistantMessageAsync(
+        Guid userId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var message = await db.Messages
+            .FirstOrDefaultAsync(candidate => candidate.Id == messageId, cancellationToken);
+        if (message is null || message.Role != Message.RoleAssistant)
+        {
+            return null;
+        }
+
+        var owned = await db.Conversations.AnyAsync(
+            conversation => conversation.Id == message.ConversationId && conversation.UserId == userId,
+            cancellationToken);
+        return owned
+            ? new AssistantStoredMessage(
+                message.Id,
+                message.Role,
+                message.Text,
+                JsonSerializer.Deserialize<JsonElement>(message.Citations),
+                JsonSerializer.Deserialize<JsonElement>(message.FactCards),
+                JsonSerializer.Deserialize<JsonElement>(message.Actions),
+                message.PolicyOutcome,
+                message.CreatedAt)
+            : null;
+    }
+
+    private async Task<TokenBudgetBlock?> CheckTokenBudgetAsync(
+        Guid userId,
+        AssistantOptions settings,
+        CancellationToken cancellationToken)
+    {
+        var since = timeProvider.GetUtcNow().AddDays(-1);
+        var userEvents = db.AuditEvents.Where(
+            audit => audit.UserId == userId && audit.CreatedAt >= since);
+        var userTokens = await userEvents.SumAsync(
+            audit => audit.InputTokens + audit.OutputTokens, cancellationToken);
+        if (userTokens >= settings.DailyUserTokenBudget)
+        {
+            var oldest = await userEvents.MinAsync(
+                audit => (DateTimeOffset?)audit.CreatedAt, cancellationToken);
+            var retryAfter = oldest is null
+                ? 3600
+                : RetryAfterSeconds(oldest.Value.AddDays(1) - timeProvider.GetUtcNow());
+            return new TokenBudgetBlock(
+                AuditEvent.OutcomeRateLimited,
+                new Error(
+                    ErrorCodes.AssistantBudgetExceeded,
+                    "The daily assistant usage limit was reached. Try again tomorrow.",
+                    ErrorType.RateLimited),
+                retryAfter);
+        }
+
+        var globalTokens = await db.AuditEvents
+            .Where(audit => audit.CreatedAt >= since)
+            .SumAsync(audit => audit.InputTokens + audit.OutputTokens, cancellationToken);
+        if (globalTokens >= settings.DailyGlobalTokenBudget)
+        {
+            if (logger.IsEnabled(LogLevel.Critical))
+            {
+                logger.LogCritical(
+                    "Assistant global daily token budget of {Budget} was reached; failing closed.",
+                    settings.DailyGlobalTokenBudget);
+            }
+            return new TokenBudgetBlock(
+                AuditEvent.OutcomeProviderError,
+                new Error(
+                    ErrorCodes.AssistantUnavailable,
+                    "The assistant is unavailable.",
+                    ErrorType.Unavailable),
+                0);
+        }
+
+        return null;
+    }
+
+    private static AssistantTurnResult SafetyTurn(AssistantOptions settings, string category)
+        => new(
+            AuditEvent.OutcomeSafetyRefusal,
+            false,
+            AssistantSafetyScreen.ReplyFor(category),
+            [],
+            [],
+            [],
+            new AssistantAuditData(
+                settings.Model,
+                settings.PolicyVersion,
+                AuditEvent.OutcomeSafetyRefusal,
+                [],
+                [],
+                [],
+                0,
+                0,
+                0));
+
+    private sealed record TokenBudgetBlock(string Outcome, Error Error, int RetryAfterSeconds);
 
     private async Task<int?> CheckRateLimitAsync(
         Guid userId,

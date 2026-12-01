@@ -60,6 +60,7 @@ public static class ErrorCodes
     public const string LearningQuizRequired = "learning.quiz_required";
     public const string PortfolioWatchlistFull = "portfolio.watchlist_full";
     public const string AssistantUnavailable = "assistant.unavailable";
+    public const string AssistantBudgetExceeded = "assistant.budget_exceeded";
     public const string TradingNotAvailable = "trading.not_available";
     public const string TradingOrderInvalid = "trading.order_invalid";
     public const string TradingQuoteUnavailable = "trading.quote_unavailable";

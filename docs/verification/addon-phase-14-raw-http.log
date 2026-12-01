@@ -1,0 +1,332 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a230c4ca93736f85da3cfdeffffe45"}
+
+=== user A: signup, verify, login ===
+>>> login ok
+=== notifications empty before any event ===
+>>> GET /api/v1/notifications
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[],"nextCursor":null,"hasMore":false,"unreadCount":0},"error":null,"correlationId":"01a230c4d91970bba2b79d21c90ea6f9"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":0},"error":null,"correlationId":"01a230c4d94f717eae7e95014f3d2fae"}
+
+=== consents, country, quiz, pin ===
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p14-consents-1796114532-11618
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}, {"type": "issuer_terms:sample-issuer-north", "version": "dev-1", "sha256": "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a230c4da0a70aaa34f1b81b3919c36"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p14-country-1796114532
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a230c4da3c7c189a2a2df582863aed"}
+
+=== KYC approved via signed webhook -> security notification ===
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230c4db3779208d4e438ed1ab202f"}
+
+>>> GET /api/v1/notifications
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a230c4-db4e-70b7-b2ab-e83ff4caa993","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a230c4cabf715ea32e6b4b53130f7e","createdAt":"2026-12-01T08:42:17.2946400Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":1},"error":null,"correlationId":"01a230c4df7e7ead85fca62a15e64d6c"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":1},"error":null,"correlationId":"01a230c4dfbd747f8542f1f064e04260"}
+
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p14-quiz-1796114532
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a230c4dff0743e88759d28ef302d4d"}
+
+>>> POST /api/v1/account/pin  Idempotency-Key: p14-pin-1796114532
+>>> body: {"password":"CorrectHorseSmoke14","pin":"246801"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a230c4e048726799422012a33204bd"}
+
+=== funding account + signed deposit webhook -> deposit_credited ===
+>>> POST /api/v1/real/funding/accounts  Idempotency-Key: p14-facc-1796114532
+>>> body: {"currency":"ZAR"}
+<<< 200
+{"success":true,"message":"Funding account ready.","data":{"id":"01a230c4-e1a2-756c-9c8e-3f9bb1dafa33","currency":"ZAR","instruction":{"reference":"fpi-282824ab7e8bea4795a6d6f2","fields":{"accountName":"AskVest User","bankName":"Fake Settlement Bank","accountNumber":"fpi-282824ab7e8bea4795a6d6f2","currency":"ZAR"}},"createdAt":"2026-12-01T08:42:18.9146208Z"},"error":null,"correlationId":"01a230c4e19177febf1152dda1c8952b"}
+
+>>> account reference: fpi-282824ab7e8bea4795a6d6f2
+>>> POST /api/v1/webhooks/funding/fake (signed deposit 500 ZAR)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230c4e2667103af8d9ff5ac99165d"}
+
+>>> replay same event (dedupe: still one deposit, one notification)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230c4e30a7ee3babbf4d540815d6d"}
+
+>>> GET /api/v1/notifications
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a230c4-e2a6-7021-9e3d-9fb09cc7b987","category":"funding","book":"real","type":"deposit_credited","title":"Deposit completed","body":"Your deposit was credited to your account.","referenceType":"FundingDeposit","referenceId":"01a230c4e26f7f9ca28eed38e833fb7d","createdAt":"2026-12-01T08:42:19.1748370Z","readAt":null},{"id":"01a230c4-db4e-70b7-b2ab-e83ff4caa993","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a230c4cabf715ea32e6b4b53130f7e","createdAt":"2026-12-01T08:42:17.2946400Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":2},"error":null,"correlationId":"01a230c4eb2279a39433ab2d6aba3721"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":2},"error":null,"correlationId":"01a230c4eb5a7def8b953a24be6b7f76"}
+
+=== fund USD via diagnostics ledger-post, then real buy -> order_executed ===
+>>> POST /api/v1/real/diagnostics/ledger-post  Idempotency-Key: p14-ledger-1796114532
+>>> body: {"kind":"credit","asset":"USD","amount":"200"}
+<<< 200
+{"success":true,"message":"Probe journal posted.","data":{"journalId":"01a230c4-ebc8-7623-be4e-aa6ed52aaeeb","book":"real","reasonCode":"deposit","postedAt":"2026-12-01T08:42:21.5121871Z"},"error":null,"correlationId":"01a230c4eb8e7ee598e26dd5b5c991fa"}
+
+>>> POST /api/v1/real/quotes  Idempotency-Key: p14-q-1796114532
+>>> body: {"tokenId":"01a23040-90e6-7c58-a781-7f59887d016c","side":"buy","amount":"25"}
+<<< 200
+{"success":true,"message":"Quote created.","data":{"id":"01a230c4-ed16-7282-b2ba-6cab9997c4b1","tokenId":"01a23040-90e6-7c58-a781-7f59887d016c","side":"buy","quantity":"0.582703721961753658","price":"42.903450000000000000","grossAmount":"25.000000","ourFee":"0.000000","gatewayFee":"0","total":"25.000000","settlementAsset":"USD","expiresAt":"2026-12-01T08:42:51.8460640Z","warnings":[],"termsHash":"2996536da879e64b32e9ab130fcd6498498c2c378c55201c4060fc443a8b7565","state":"open","createdAt":"2026-12-01T08:42:21.8461256Z"},"error":null,"correlationId":"01a230c4ecef7baf9914233005e14b92"}
+
+>>> POST /api/v1/auth/step-up
+>>> body: {"purpose":"authorize_order","pin":"246801","binding":"2996536da879e64b32e9ab130fcd6498498c2c378c55201c4060fc443a8b7565"}
+<<< 200
+{"success":true,"message":"Step-up grant issued.","data":{"grantToken":"GoFe-LUXfghVLlhodr67_kvQxeyurK5yJ4-4JZ6EAWw","expiresAt":"2026-12-01T08:44:22.2417638Z"},"error":null,"correlationId":"01a230c4edbb7222a6fb068485077888"}
+
+>>> POST /api/v1/real/orders  Idempotency-Key: p14-order-1796114532
+>>> body: {"quoteId":"01a230c4-ed16-7282-b2ba-6cab9997c4b1","stepUpToken":"GoFe-LUXfghVLlhodr67_kvQxeyurK5yJ4-4JZ6EAWw"}
+<<< 200
+{"success":true,"message":"Order placed.","data":{"id":"01a230c4-ef0c-7529-b02d-50bafa97007b","quoteId":"01a230c4-ed16-7282-b2ba-6cab9997c4b1","tokenId":"01a23040-90e6-7c58-a781-7f59887d016c","instrumentId":"sample-hostile-fixture","side":"buy","state":"pending_submission","settlementAsset":"USD","quantity":"0.582703721961753658","price":"42.903450000000000000","grossAmount":"25.000000000000000000","ourFee":"0.000000000000000000","gatewayFee":"0.000000000000000000","total":"25.000000000000000000","gatewayReference":null,"failureCode":null,"detailCode":null,"createdAt":"2026-12-01T08:42:22.3272304Z","submittedAt":null,"executedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a230c4eee27b2bbfe3ff4baa03d35e"}
+
+>>> order id: 01a230c4-ef0c-7529-b02d-50bafa97007b; waiting for fill
+>>> final order state: executed
+>>> GET /api/v1/notifications
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a230c4-f862-7170-bafa-2a8cc32f5264","category":"trading","book":"real","type":"order_executed","title":"Order filled","body":"Your order was filled.","referenceType":"TradingOrder","referenceId":"01a230c4ef0c7529b02d50bafa97007b","createdAt":"2026-12-01T08:42:24.7384790Z","readAt":null},{"id":"01a230c4-e2a6-7021-9e3d-9fb09cc7b987","category":"funding","book":"real","type":"deposit_credited","title":"Deposit completed","body":"Your deposit was credited to your account.","referenceType":"FundingDeposit","referenceId":"01a230c4e26f7f9ca28eed38e833fb7d","createdAt":"2026-12-01T08:42:19.1748370Z","readAt":null},{"id":"01a230c4-db4e-70b7-b2ab-e83ff4caa993","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a230c4cabf715ea32e6b4b53130f7e","createdAt":"2026-12-01T08:42:17.2946400Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":3},"error":null,"correlationId":"01a230c4fd077eaa856457304b053765"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":3},"error":null,"correlationId":"01a230c4fd227da38469f0515653875f"}
+
+=== withdrawal -> withdrawal_completed notification ===
+>>> POST /api/v1/auth/step-up
+>>> body: {"purpose":"change_withdrawal_address","pin":"246801","binding":"ZAR:fpb-03d4af1fb03ef40f5a72d423"}
+<<< 200
+{"success":true,"message":"Step-up grant issued.","data":{"grantToken":"AXzTGIAPAvEj50FFG-gqrfWog1XzSW5JnBAgQmvQQn4","expiresAt":"2026-12-01T08:44:26.4185379Z"},"error":null,"correlationId":"01a230c4fe2f7fff873548f11eceea29"}
+
+>>> POST /api/v1/real/funding/beneficiaries  Idempotency-Key: p14-ben-1796114532
+>>> body: {"currency":"ZAR","details":{"accountName":"Notify Smoke","accountNumber":"9988776655","bankName":"Smoke Bank"},"stepUpToken":"AXzTGIAPAvEj50FFG-gqrfWog1XzSW5JnBAgQmvQQn4"}
+<<< 200
+{"success":true,"message":"Beneficiary added.","data":{"id":"01a230c4-ff56-7ed8-8805-4e351926564d","currency":"ZAR","maskedDisplay":"****moke ****6655 ****Bank","nameVerified":true,"state":"cooling_off","activeFrom":"2026-12-01T08:42:33.7187765Z","createdAt":"2026-12-01T08:42:26.5187765Z"},"error":null,"correlationId":"01a230c4ff3d7c088f186256464b2640"}
+
+>>> beneficiary id: 01a230c4-ff56-7ed8-8805-4e351926564d (cooling off ~7s)
+>>> preview id: 01a230c5-2378-775a-9e28-0cf9038f3cbd
+>>> POST /api/v1/auth/step-up
+>>> body: {"purpose":"authorize_withdrawal","pin":"246801","binding":"a98e7a5626364cfee5c506a7313a1315ce361040c6c5a4343cd641cc1778e450"}
+<<< 200
+{"success":true,"message":"Step-up grant issued.","data":{"grantToken":"qzgtXEMYMjUtZsSv-TKGqjk-IqHTvdJtcj6IV7hgrxA","expiresAt":"2026-12-01T08:44:36.1274062Z"},"error":null,"correlationId":"01a230c524667c0b836e36c164bb0453"}
+
+>>> POST /api/v1/real/funding/withdrawals  Idempotency-Key: p14-wplace-1796114532
+>>> body: {"previewId":"01a230c5-2378-775a-9e28-0cf9038f3cbd","stepUpToken":"qzgtXEMYMjUtZsSv-TKGqjk-IqHTvdJtcj6IV7hgrxA"}
+<<< 200
+{"success":true,"message":"Withdrawal placed.","data":{"id":"01a230c5-2378-775a-9e28-0cf9038f3cbd","currency":"ZAR","beneficiaryId":"01a230c4-ff56-7ed8-8805-4e351926564d","receiveAmount":"50.00000000","feeAmount":"1.50000000","totalDebited":"51.50000000","termsHash":"a98e7a5626364cfee5c506a7313a1315ce361040c6c5a4343cd641cc1778e450","state":"requested","expiresAt":"2026-12-01T08:43:35.7537720Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T08:42:35.7537720Z","requestedAt":"2026-12-01T08:42:36.2092900Z","submittedAt":null,"completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a230c5252176b4afbdcd5ad4296943"}
+
+>>> withdrawal id: 01a230c5-2378-775a-9e28-0cf9038f3cbd; polling to terminal state
+>>> final withdrawal state: completed
+>>> GET /api/v1/notifications
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a230c5-3126-70b8-8e33-92fba05c3098","category":"funding","book":"real","type":"withdrawal_completed","title":"Withdrawal completed","body":"Your withdrawal was completed.","referenceType":"FundingWithdrawal","referenceId":"01a230c52378775a9e280cf9038f3cbd","createdAt":"2026-12-01T08:42:39.2705030Z","readAt":null},{"id":"01a230c4-f862-7170-bafa-2a8cc32f5264","category":"trading","book":"real","type":"order_executed","title":"Order filled","body":"Your order was filled.","referenceType":"TradingOrder","referenceId":"01a230c4ef0c7529b02d50bafa97007b","createdAt":"2026-12-01T08:42:24.7384790Z","readAt":null},{"id":"01a230c4-e2a6-7021-9e3d-9fb09cc7b987","category":"funding","book":"real","type":"deposit_credited","title":"Deposit completed","body":"Your deposit was credited to your account.","referenceType":"FundingDeposit","referenceId":"01a230c4e26f7f9ca28eed38e833fb7d","createdAt":"2026-12-01T08:42:19.1748370Z","readAt":null},{"id":"01a230c4-db4e-70b7-b2ab-e83ff4caa993","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a230c4cabf715ea32e6b4b53130f7e","createdAt":"2026-12-01T08:42:17.2946400Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":4},"error":null,"correlationId":"01a230c536d67339b58a6bc70b6b8adb"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":4},"error":null,"correlationId":"01a230c537117ae794ada7a04594aeef"}
+
+=== preferences: security cannot be disabled; funding can ===
+>>> PUT /api/v1/notifications/preferences  Idempotency-Key: p14-pref-sec-1796114532
+>>> body: {"preferences":[{"category":"security","enabled":false}]}
+<<< 422
+{"success":false,"message":"Security notifications cannot be disabled.","data":null,"error":{"code":"business.rule_violated","details":null},"correlationId":"01a230c537487719af3f43f6481c330a"}
+
+>>> PUT /api/v1/notifications/preferences  Idempotency-Key: p14-pref-fund-1796114532
+>>> body: {"preferences":[{"category":"funding","enabled":false}]}
+<<< 200
+{"success":true,"message":"Preferences saved.","data":{"updated":true},"error":null,"correlationId":"01a230c53779738ca2a8f9f3d186eb6b"}
+
+>>> GET /api/v1/notifications/preferences
+<<< 200
+{"success":true,"message":"Preferences loaded.","data":{"preferences":[{"category":"security","enabled":true},{"category":"funding","enabled":false},{"category":"trading","enabled":true},{"category":"gifts","enabled":true},{"category":"system","enabled":true}]},"error":null,"correlationId":"01a230c537b571f3972b21e1d930fa5e"}
+
+>>> in-app records unaffected by preference (push is not configured)
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a230c5-3126-70b8-8e33-92fba05c3098","category":"funding","book":"real","type":"withdrawal_completed","title":"Withdrawal completed","body":"Your withdrawal was completed.","referenceType":"FundingWithdrawal","referenceId":"01a230c52378775a9e280cf9038f3cbd","createdAt":"2026-12-01T08:42:39.2705030Z","readAt":null},{"id":"01a230c4-f862-7170-bafa-2a8cc32f5264","category":"trading","book":"real","type":"order_executed","title":"Order filled","body":"Your order was filled.","referenceType":"TradingOrder","referenceId":"01a230c4ef0c7529b02d50bafa97007b","createdAt":"2026-12-01T08:42:24.7384790Z","readAt":null},{"id":"01a230c4-e2a6-7021-9e3d-9fb09cc7b987","category":"funding","book":"real","type":"deposit_credited","title":"Deposit completed","body":"Your deposit was credited to your account.","referenceType":"FundingDeposit","referenceId":"01a230c4e26f7f9ca28eed38e833fb7d","createdAt":"2026-12-01T08:42:19.1748370Z","readAt":null},{"id":"01a230c4-db4e-70b7-b2ab-e83ff4caa993","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a230c4cabf715ea32e6b4b53130f7e","createdAt":"2026-12-01T08:42:17.2946400Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":4},"error":null,"correlationId":"01a230c537eb7db280343c4d5a2bbb32"}
+
+>>> PUT /api/v1/notifications/preferences  Idempotency-Key: p14-pref-fund2-1796114532
+>>> body: {"preferences":[{"category":"funding","enabled":true}]}
+<<< 200
+{"success":true,"message":"Preferences saved.","data":{"updated":true},"error":null,"correlationId":"01a230c5382b7a9eab5ebefda0c4e137"}
+
+=== mark one read, then mark all ===
+>>> POST /api/v1/notifications/01a230c5-3126-70b8-8e33-92fba05c3098/read
+<<< 200
+{"success":true,"message":"Notification marked read.","data":{"marked":1},"error":null,"correlationId":"01a230c538ee76bc86696981df6f4ed2"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":3},"error":null,"correlationId":"01a230c5390e755c92736f671dbb2912"}
+
+>>> POST /api/v1/notifications/read-all
+<<< 200
+{"success":true,"message":"Notifications marked read.","data":{"marked":3},"error":null,"correlationId":"01a230c539257795a0aa63a52230b8b4"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 200
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":0},"error":null,"correlationId":"01a230c539587f86a3951b953246560a"}
+
+=== support tickets: create, list, get, isolate, rate limit ===
+>>> POST /api/v1/support/tickets  Idempotency-Key: p14-t1-1796114532
+>>> body: {"category":"funding","message":"Where is my deposit?"}
+<<< 200
+{"success":true,"message":"Support ticket created.","data":{"id":"01a230c5-39c2-7ca8-93a1-0284ce3910e1","category":"funding","message":"Where is my deposit?","status":"open","createdAt":"2026-12-01T08:42:41.4742993Z","updatedAt":"2026-12-01T08:42:41.4742993Z"},"error":null,"correlationId":"01a230c5398f702aaf24eb9c2839a4e5"}
+
+>>> POST /api/v1/support/tickets  Idempotency-Key: p14-t2-1796114532
+>>> body: {"category":"account","message":"How do I change my PIN?"}
+<<< 200
+{"success":true,"message":"Support ticket created.","data":{"id":"01a230c5-3a7a-75ab-946b-c91730d74d82","category":"account","message":"How do I change my PIN?","status":"open","createdAt":"2026-12-01T08:42:41.6585681Z","updatedAt":"2026-12-01T08:42:41.6585681Z"},"error":null,"correlationId":"01a230c53a6c79f1bd67f8442ac68dc0"}
+
+>>> GET /api/v1/support/tickets
+<<< 200
+{"success":true,"message":"Support tickets loaded.","data":{"items":[{"id":"01a230c5-3a7a-75ab-946b-c91730d74d82","category":"account","message":"How do I change my PIN?","status":"open","createdAt":"2026-12-01T08:42:41.6585680Z","updatedAt":"2026-12-01T08:42:41.6585680Z"},{"id":"01a230c5-39c2-7ca8-93a1-0284ce3910e1","category":"funding","message":"Where is my deposit?","status":"open","createdAt":"2026-12-01T08:42:41.4742990Z","updatedAt":"2026-12-01T08:42:41.4742990Z"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a230c53aa87c82a62ca949b331b2d7"}
+
+>>> GET /api/v1/support/tickets/01a230c5-39c2-7ca8-93a1-0284ce3910e1
+<<< 200
+{"success":true,"message":"Support ticket loaded.","data":{"id":"01a230c5-39c2-7ca8-93a1-0284ce3910e1","category":"funding","message":"Where is my deposit?","status":"open","createdAt":"2026-12-01T08:42:41.4742990Z","updatedAt":"2026-12-01T08:42:41.4742990Z"},"error":null,"correlationId":"01a230c53add7d449e535e2e60d8866f"}
+
+>>> POST /api/v1/support/tickets  Idempotency-Key: p14-tbad-1796114532
+>>> body: {"category":"bogus","message":"hi"}
+<<< 400
+{"success":false,"message":"The support request is not valid.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a230c53b11723497472a26ee1c74fa"}
+
+>>> rate limit burst (strict policy)
+burst 1 -> 200
+burst 2 -> 200
+burst 3 -> 200
+burst 4 -> 200
+burst 5 -> 200
+burst 6 -> 200
+burst 7 -> 200
+burst 8 -> 200
+burst 9 -> 200
+burst 10 -> 200
+burst 11 -> 200
+burst 12 -> 200
+burst 13 -> 200
+burst 14 -> 200
+burst 15 -> 200
+burst 16 -> 200
+burst 17 -> 200
+burst 18 -> 200
+burst 19 -> 200
+burst 20 -> 200
+burst 21 -> 200
+burst 22 -> 200
+burst 23 -> 200
+burst 24 -> 200
+burst 25 -> 200
+burst 26 -> 200
+burst 27 -> 200
+burst 28 -> 429
+burst 29 -> 429
+burst 30 -> 429
+burst 31 -> 429
+burst 32 -> 429
+burst 33 -> 429
+burst 34 -> 429
+burst 35 -> 429
+=== user B isolation: empty feed, cannot mark A's notification ===
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys,re; print(re.search(r'code is (\d{6})', json.load(sys.stdin)['Text']).group(1))
+                                                            ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(sys.stdin)['data']['accessToken'])
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+>>> GET /api/v1/notifications
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFGN59PTK8:00000001"}
+
+>>> GET /api/v1/notifications/unread-count
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFGN59PTK9:00000001"}
+
+>>> POST /api/v1/notifications/01a230c5-3126-70b8-8e33-92fba05c3098/read
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFGN59PTKA:00000001"}
+
+>>> GET /api/v1/support/tickets/01a230c5-39c2-7ca8-93a1-0284ce3910e1
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFGN59PTKB:00000001"}
+
+=== notification rows in DB (dedupe keys prove one-per-event) ===
+kyc_approved|security|account|ComplianceProfile|kyc:01a230c4cabf715ea32e6b4b53130f7e:evt-p14-1796114532-20390|t
+deposit_credited|funding|real|FundingDeposit|deposit:01a230c4e26f7f9ca28eed38e833fb7d:credited|t
+order_executed|trading|real|TradingOrder|order:01a230c4ef0c7529b02d50bafa97007b:executed|t
+withdrawal_completed|funding|real|FundingWithdrawal|withdrawal:01a230c52378775a9e280cf9038f3cbd:completed|t
+0
+funding|Where is my deposit?|open
+account|How do I change my PIN?|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+other|rate limit probe|open
+=== supplementary: user B isolation (signup retried after rate-limit window) ===
+>>> GET /api/v1/notifications (user B)
+{"success":true,"message":"Notifications loaded.","data":{"items":[],"nextCursor":null,"hasMore":false,"unreadCount":0},"error":null,"correlationId":"01a230c5a31475459833a768be30b99e"}
+>>> GET /api/v1/notifications/unread-count (user B)
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":0},"error":null,"correlationId":"01a230c5a3267d0391344666b72b7b0b"}
+>>> POST /api/v1/notifications/01a230c4-db4e-70b7-b2ab-e83ff4caa993/read (user B on user A's id)
+<<< 404
+>>> GET /api/v1/support/tickets/01a230c5-3126-70b8-8e33-92fba05c3098 (user B on user A's ticket - using A's withdrawal ref id is wrong; use ticket id from log)
+=== supplementary 2: user B isolation, clean retry ===
+>>> GET /api/v1/notifications (user B)
+{"success":true,"message":"Notifications loaded.","data":{"items":[],"nextCursor":null,"hasMore":false,"unreadCount":0},"error":null,"correlationId":"01a230c5d247746081d747ab793529d7"}
+>>> GET /api/v1/notifications/unread-count (user B)
+{"success":true,"message":"Unread count loaded.","data":{"unreadCount":0},"error":null,"correlationId":"01a230c5d2777e919315379dbbaeb5a2"}
+>>> POST /api/v1/notifications/01a230c5-3126-70b8-8e33-92fba05c3098/read (user B on user A notification)
+{"success":false,"message":"The notification was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a230c5d29e789c8eac6b82d3b92b7d"}
+<<< 404
+>>> GET /api/v1/support/tickets/01a230c5-41ec-708d-95d5-366ad9ac19fc (user B on user A ticket)
+{"success":false,"message":"The support ticket was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a230c5d2c47113b13a86c207f32f94"}
+<<< 404

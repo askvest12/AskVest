@@ -36,7 +36,8 @@ internal sealed class KycWebhookService(
     IScreeningProvider screeningProvider,
     IOptions<ComplianceOptions> options,
     TimeProvider timeProvider,
-    ILogger<KycWebhookService> logger)
+    ILogger<KycWebhookService> logger,
+    AskVest.Modules.Notifications.Contracts.INotifications notifications)
 {
     public const int MaxBodyBytes = 16 * 1024;
 
@@ -151,7 +152,32 @@ internal sealed class KycWebhookService(
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await NotifyKycResultAsync(profile, webhookEvent, cancellationToken);
         return Result.Success(KycWebhookResultKind.Processed);
+    }
+
+    private async Task NotifyKycResultAsync(
+        Persistence.Entities.ComplianceProfile profile,
+        KycWebhookEventData webhookEvent,
+        CancellationToken cancellationToken)
+    {
+        var approved = profile.KycStatus == KycStatus.Approved;
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            profile.UserId,
+            approved ? "kyc_approved" : "kyc_rejected",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Security,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Account,
+            approved ? "Identity verified" : "Identity verification declined",
+            approved
+                ? "Your identity verification was approved."
+                : "Your identity verification was declined. Open the app for next steps.",
+            "ComplianceProfile",
+            profile.UserId.ToString("N"),
+            $"kyc:{profile.UserId:N}:{webhookEvent.EventId}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("KYC notification write failed with {ErrorCode}.", notice.Error!.Code);
+        }
     }
 
     private async Task<Result> ApplyApprovalAsync(

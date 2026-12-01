@@ -7,6 +7,7 @@ using AskVest.Modules.Ledger.Contracts;
 using AskVest.Platform;
 using AskVest.SharedKernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace AskVest.Modules.Funding.Services;
@@ -23,7 +24,9 @@ internal sealed class FundingOperatorService(
     IOutbox outbox,
     FundingEventWriter events,
     IOptions<FundingOptions> fundingOptions,
-    TimeProvider timeProvider) : IFundingOperator
+    TimeProvider timeProvider,
+    AskVest.Modules.Notifications.Contracts.INotifications notifications,
+    Microsoft.Extensions.Logging.ILogger<FundingOperatorService> logger) : IFundingOperator
 {
     public async Task<Result> ApproveWithdrawalAsync(
         Guid withdrawalId,
@@ -127,6 +130,7 @@ internal sealed class FundingOperatorService(
                 row.UserId, FundingEventType.OperatorAction, "withdrawal", row.Id,
                 from, FundingText.ToDb(WithdrawalState.Failed), null, "review_rejected");
             await CommitIfOwnerAsync(ownsScope, cancellationToken);
+            await NotifyWithdrawalAsync(row, completed: false, cancellationToken);
             return Result.Success();
         }
         catch
@@ -209,6 +213,7 @@ internal sealed class FundingOperatorService(
                 from, FundingText.ToDb(row.State), null,
                 credit ? "quarantine_credit" : "quarantine_return");
             await CommitIfOwnerAsync(ownsScope, cancellationToken);
+            await NotifyDepositResolutionAsync(row, credit, cancellationToken);
             return Result.Success();
         }
         catch
@@ -345,6 +350,48 @@ internal sealed class FundingOperatorService(
         if (ownsScope && scope.IsActive)
         {
             await scope.RollbackAsync(cancellationToken);
+        }
+    }
+
+    private async Task NotifyDepositResolutionAsync(
+        FundingDeposit row, bool credited, CancellationToken cancellationToken)
+    {
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            row.UserId,
+            credited ? "deposit_credited" : "deposit_failed",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Funding,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Real,
+            credited ? "Deposit completed" : "Deposit failed",
+            credited
+                ? "Your deposit was credited to your account."
+                : "Your deposit could not be completed. Open the app for details.",
+            "FundingDeposit",
+            row.Id.ToString("N"),
+            $"deposit:{row.Id:N}:{(credited ? "credited" : "failed")}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("Deposit notification write failed with {ErrorCode}.", notice.Error!.Code);
+        }
+    }
+
+    private async Task NotifyWithdrawalAsync(
+        FundingWithdrawal row, bool completed, CancellationToken cancellationToken)
+    {
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            row.UserId,
+            completed ? "withdrawal_completed" : "withdrawal_failed",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Funding,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Real,
+            completed ? "Withdrawal completed" : "Withdrawal failed",
+            completed
+                ? "Your withdrawal was completed."
+                : "Your withdrawal could not be completed. Open the app for details.",
+            "FundingWithdrawal",
+            row.Id.ToString("N"),
+            $"withdrawal:{row.Id:N}:{(completed ? "completed" : "failed")}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("Withdrawal notification write failed with {ErrorCode}.", notice.Error!.Code);
         }
     }
 }

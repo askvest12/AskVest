@@ -27,7 +27,8 @@ internal sealed class OrderProgressService(
     ITransactionScope scope,
     IOutbox outbox,
     TradingEventWriter events,
-    ILogger<OrderProgressService> logger)
+    ILogger<OrderProgressService> logger,
+    AskVest.Modules.Notifications.Contracts.INotifications notifications)
 {
     public const string StateChangedMessageType = "RealOrderStateChanged";
 
@@ -222,6 +223,7 @@ internal sealed class OrderProgressService(
         order.UpdatedAt = now;
         events.Write(order.UserId, TradingEventType.OrderExecuted, order.Id, from, OrderState.Executed, null);
         await EnqueueStateChangedAsync(order, cancellationToken);
+        await NotifyOrderAsync(order, executed: true, cancellationToken);
     }
 
     private async Task FailAsync(
@@ -250,6 +252,28 @@ internal sealed class OrderProgressService(
         order.UpdatedAt = now;
         events.Write(order.UserId, TradingEventType.OrderFailed, order.Id, from, OrderState.Failed, null, reasonCode);
         await EnqueueStateChangedAsync(order, cancellationToken);
+        await NotifyOrderAsync(order, executed: false, cancellationToken);
+    }
+
+    private async Task NotifyOrderAsync(
+        TradingOrder order, bool executed, CancellationToken cancellationToken)
+    {
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            order.UserId,
+            executed ? "order_executed" : "order_failed",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Trading,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Real,
+            executed ? "Order filled" : "Order failed",
+            executed
+                ? "Your order was filled."
+                : "Your order could not be completed. Open the app for details.",
+            "TradingOrder",
+            order.Id.ToString("N"),
+            $"order:{order.Id:N}:{(executed ? "executed" : "failed")}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("Order notification write failed with {ErrorCode}.", notice.Error!.Code);
+        }
     }
 
     private async Task MoveToReconciliationAsync(

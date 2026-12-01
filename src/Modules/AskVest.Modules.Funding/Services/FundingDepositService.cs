@@ -27,7 +27,8 @@ internal sealed class FundingDepositService(
     ITransactionScope scope,
     IOutbox outbox,
     FundingEventWriter events,
-    ILogger<FundingDepositService> logger)
+    ILogger<FundingDepositService> logger,
+    AskVest.Modules.Notifications.Contracts.INotifications notifications)
 {
     public const string DepositCreditedMessageType = "FundingDepositCredited";
 
@@ -274,9 +275,36 @@ internal sealed class FundingDepositService(
             $"funding:deposit:{row.Id:N}",
             cancellationToken);
         await CommitIfOwnerAsync(ownsScope, cancellationToken);
+        await NotifyDepositAsync(row, credited: true, cancellationToken);
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("Deposit {DepositId} credited.", row.Id);
+        }
+    }
+
+    private async Task NotifyDepositAsync(
+        FundingDeposit row, bool credited, CancellationToken cancellationToken)
+    {
+        if (row.UserId == Guid.Empty)
+        {
+            return;
+        }
+
+        var notice = await notifications.NotifyAsync(new AskVest.Modules.Notifications.Contracts.NotificationRequest(
+            row.UserId,
+            credited ? "deposit_credited" : "deposit_failed",
+            AskVest.Modules.Notifications.Contracts.NotificationCategories.Funding,
+            AskVest.Modules.Notifications.Contracts.NotificationBooks.Real,
+            credited ? "Deposit completed" : "Deposit failed",
+            credited
+                ? "Your deposit was credited to your account."
+                : "Your deposit could not be completed. Open the app for details.",
+            "FundingDeposit",
+            row.Id.ToString("N"),
+            $"deposit:{row.Id:N}:{(credited ? "credited" : "failed")}"), cancellationToken);
+        if (notice.IsFailure)
+        {
+            logger.LogWarning("Deposit notification write failed with {ErrorCode}.", notice.Error!.Code);
         }
     }
 
@@ -439,6 +467,7 @@ internal sealed class FundingDepositService(
         }
 
         await CommitIfOwnerAsync(ownsScope, cancellationToken);
+        await NotifyDepositAsync(row, credited: false, cancellationToken);
     }
 
     /// <summary>

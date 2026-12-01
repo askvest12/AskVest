@@ -1,0 +1,144 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a22f72237a7e50b51742199ba35e4f"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p8-signup-1796092339
+>>> body: {"email":"activity-1796092339@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22f7223be73239227e01fba8c7e65"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p8-verify-1796092339
+>>> body: {"email":"activity-1796092339@smoke.test","code":"116506"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22f72367571c7876aaf71a6289f35"}
+
+>>> login ok, token acquired
+=== eligibility: practice documents + country ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false}]},"error":null,"correlationId":"01a22f723eeb7800b8c6c0f3d45d0d7f"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p8-consents-1796092339
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22f7241467b2bbbb59523765f8e57"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p8-country-1796092339
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a22f72426e711b9f47fd0d23136506"}
+
+=== empty activity feed (practice, before account) ===
+>>> GET /api/v1/practice/activity
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f7243b17e82ae402f832927138f"}
+
+>>> GET /api/v1/practice/activity?limit=5
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f72451b7098b40aad87e5412bc3"}
+
+=== market data scenario + instrument ===
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: p8-scenario-1796092339
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22f72458f7a76821ae7e93d40ef66"}
+
+>>> GET /api/v1/marketdata/explore?limit=10
+<<< 200
+{"success":true,"message":"Instruments loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-aapl","price":"79.440000000000000000","currency":"USD","asOf":"2026-12-01T02:32:27.8414780Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.140000000000000000","dailyChangePercent":"0.1765"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-global-etf","price":"87.250000000000000000","currency":"USD","asOf":"2026-12-01T02:32:27.8414780Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.150000000000000000","dailyChangePercent":"0.1722"}},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-hostile-fixture","price":"42.690000000000000000","currency":"USD","asOf":"2026-12-01T02:32:27.8414780Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"42.600000000000000000","dailyChange":"0.090000000000000000","dailyChangePercent":"0.2113"}},{"instrumentId":"sample-nvda","symbol":"SNVDA","name":"SampleNvda Corporation (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-nvda","price":"31.770000000000000000","currency":"USD","asOf":"2026-12-01T02:32:27.8414780Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"31.700000000000000000","dailyChange":"0.070000000000000000","dailyChangePercent":"0.2208"}}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f724619760e9df75a6d617bf10b"}
+
+>>> instrument: sample-aapl
+=== practice account + buy (grant journal + trade order) ===
+>>> POST /api/v1/practice/account  Idempotency-Key: p8-account-1796092339
+>>> body: {}
+<<< 200
+{"success":true,"message":"Practice account ready.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-12-01T02:32:31.8929580Z"},"error":null,"correlationId":"01a22f72473c7adda316edd49978ccba"}
+
+>>> GET /api/v1/practice/activity
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"journal:01a22f72-4850-7692-9733-b523b9043bd1","type":"practice_credit","status":"completed","at":"2026-12-01T02:32:28.4964920Z","title":"Practice credit","amount":"10000.000000000000000000","currency":"USD","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a22f72-4850-7692-9733-b523b9043bd1"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f724a987663a02cd20ca0414372"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p8-buy-1-1796092339
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"100"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22f72-4be1-707a-a12b-1b693660b6fc","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"100","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"1.258811","fillPrice":"79.44","cashAmount":"100.499946","fee":"0.5","realizedGain":null,"priceAsOf":"2026-12-01T02:32:27.8414780Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T02:32:29.5053770Z","filledAt":"2026-12-01T02:32:29.5053770Z","cancelledAt":null},"error":null,"correlationId":"01a22f724b1077e5ad4525a33d246c5c"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p8-buy-2-1796092339
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"50"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22f72-4e6a-7739-935c-6018390f3f84","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"50","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"50.249933","fee":"0.25","realizedGain":null,"priceAsOf":"2026-12-01T02:32:27.8414780Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T02:32:30.1342628Z","filledAt":"2026-12-01T02:32:30.1342628Z","cancelledAt":null},"error":null,"correlationId":"01a22f724e2978d7a1a4e8b0aa8a430b"}
+
+=== feed after trades: merged grant + 2 trades, newest first ===
+>>> GET /api/v1/practice/activity
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"},{"id":"order:01a22f72-4be1-707a-a12b-1b693660b6fc","type":"trade","status":"completed","at":"2026-12-01T02:32:29.5053770Z","title":"Buy SAPL","amount":"100.499946000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4be1-707a-a12b-1b693660b6fc"},{"id":"journal:01a22f72-4850-7692-9733-b523b9043bd1","type":"practice_credit","status":"completed","at":"2026-12-01T02:32:28.4964920Z","title":"Practice credit","amount":"10000.000000000000000000","currency":"USD","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a22f72-4850-7692-9733-b523b9043bd1"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f724f0979e589586212acc0a863"}
+
+=== type filters ===
+>>> GET /api/v1/practice/activity?type=trade
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"},{"id":"order:01a22f72-4be1-707a-a12b-1b693660b6fc","type":"trade","status":"completed","at":"2026-12-01T02:32:29.5053770Z","title":"Buy SAPL","amount":"100.499946000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4be1-707a-a12b-1b693660b6fc"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f724fc67f01a705504aff6d2e1d"}
+
+>>> GET /api/v1/practice/activity?type=practice_credit
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"journal:01a22f72-4850-7692-9733-b523b9043bd1","type":"practice_credit","status":"completed","at":"2026-12-01T02:32:28.4964920Z","title":"Practice credit","amount":"10000.000000000000000000","currency":"USD","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a22f72-4850-7692-9733-b523b9043bd1"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f72500e7fec9a6382e54d292aa8"}
+
+>>> GET /api/v1/practice/activity?type=deposit
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f725053735c97267ff3d63d82fd"}
+
+>>> GET /api/v1/practice/activity?type=bogus
+<<< 400
+{"success":false,"message":"The activity type filter is not supported.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a22f72509776faaa28bd1deccc8bbb"}
+
+>>> GET /api/v1/practice/activity?cursor=!!!bad!!!
+<<< 400
+{"success":false,"message":"The cursor is invalid.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a22f7250ef7e48865ad123c565a5b2"}
+
+=== cursor pagination limit=2 ===
+>>> GET /api/v1/practice/activity?limit=2
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"},{"id":"order:01a22f72-4be1-707a-a12b-1b693660b6fc","type":"trade","status":"completed","at":"2026-12-01T02:32:29.5053770Z","title":"Buy SAPL","amount":"100.499946000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4be1-707a-a12b-1b693660b6fc"}],"nextCursor":"eyJ2IjoxLCJwIjp7Im8iOiI2MzkzMTY4OTE0OTUwNTM3NzB8MDFhMjJmNzItNGJlMS03MDdhLWExMmItMWI2OTM2NjBiNmZjIn19","hasMore":true},"error":null,"correlationId":"01a22f72512d7b6bb03f630cee814408"}
+
+>>> GET /api/v1/practice/activity?limit=2&cursor=eyJ2IjoxLCJwIjp7Im8iOiI2MzkzMTY4OTE0OTUwNTM3NzB8MDFhMjJmNzItNGJlMS03MDdhLWExMmItMWI2OTM2NjBiNmZjIn19
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"journal:01a22f72-4850-7692-9733-b523b9043bd1","type":"practice_credit","status":"completed","at":"2026-12-01T02:32:28.4964920Z","title":"Practice credit","amount":"10000.000000000000000000","currency":"USD","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a22f72-4850-7692-9733-b523b9043bd1"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f7251f87062b48c8886cf937904"}
+
+=== activity detail for a trade item ===
+>>> GET /api/v1/practice/activity?type=trade&limit=1
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"}],"nextCursor":"eyJ2IjoxLCJwIjp7Im8iOiI2MzkzMTY4OTE1MDEzNDI2MjB8MDFhMjJmNzItNGU2YS03NzM5LTkzNWMtNjAxODM5MGYzZjg0In19","hasMore":true},"error":null,"correlationId":"01a22f72532e75c0a42db3c23230ba1e"}
+
+>>> detail id: order:01a22f72-4e6a-7739-935c-6018390f3f84
+>>> GET /api/v1/practice/activity/order:01a22f72-4e6a-7739-935c-6018390f3f84
+<<< 200
+{"success":true,"message":"Activity item loaded.","data":{"item":{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"},"related":{"state":"filled","type":"market","side":"buy","requestedAmount":"50","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"0.629405","fillPrice":"79.44","cashAmount":"50.249933","fee":"0.25","createdAt":"2026-12-01T02:32:30.134262+00:00","filledAt":"2026-12-01T02:32:30.134262+00:00","cancelledAt":null}},"error":null,"correlationId":"01a22f7253e9799089028ac8d538527b"}
+
+>>> GET /api/v1/practice/activity/order:ca289cb8-4be3-4947-b865-f5e4ce76450c
+<<< 404
+{"success":false,"message":"The activity item was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a22f7254fb70dd909d6e6f82dfd6a2"}
+
+>>> GET /api/v1/practice/activity/not-a-feed-id
+<<< 404
+{"success":false,"message":"The activity item was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a22f7255467a42ad99508af8f9b9b9"}
+
+=== sell half position (second trade state variety) ===
+>>> GET /api/v1/practice/positions
+<<< 200
+{"success":true,"message":"Practice positions loaded.","data":{"cash":"9849.250121","items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","availableQuantity":"1.888216","heldQuantity":"0","price":"79.44","priceLabel":"live","marketValue":"150.00","averageCost":"79.8372","costBasis":"150.749879","unrealizedGain":"-0.75","unrealizedGainPercent":"-0.497513","realizedGain":"0","sparkline":["79.53","79.48","79.36","79.53","79.54","79.52","79.37","79.4","79.54","79.37","79.38","79.55","79.38","79.42","79.46","79.48","79.31","79.36","79.32","79.34","79.34","79.51","79.49","79.39","79.45","79.41","79.31","79.36","79.48","79.42","79.47","79.34","79.42","79.35","79.52","79.5","79.39","79.45","79.31","79.36"]}]},"error":null,"correlationId":"01a22f7255857254b520dc7a01a256e8"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p8-sell-1-1796092339
+>>> body: {"instrumentId":"sample-aapl","side":"sell","type":"market","quantity":"0.944108"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22f72-5830-7c3e-9c15-f3812e9ce373","instrumentId":"sample-aapl","side":"sell","type":"market","state":"filled","requestedAmount":null,"requestedQuantity":"0.944108","sellAll":false,"stopPrice":null,"filledQuantity":"0.944108","fillPrice":"79.44","cashAmount":"74.62494","fee":"0.375","realizedGain":"-0.75","priceAsOf":"2026-12-01T02:32:27.8414780Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T02:32:32.6934650Z","filledAt":"2026-12-01T02:32:32.6934650Z","cancelledAt":null},"error":null,"correlationId":"01a22f7257ca7199950bbdcf5f1a8b3f"}
+
+>>> GET /api/v1/practice/activity?type=trade
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"order:01a22f72-5830-7c3e-9c15-f3812e9ce373","type":"trade","status":"completed","at":"2026-12-01T02:32:32.6934650Z","title":"Sell SAPL","amount":"74.624940000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"sell","referenceId":"01a22f72-5830-7c3e-9c15-f3812e9ce373"},{"id":"order:01a22f72-4e6a-7739-935c-6018390f3f84","type":"trade","status":"completed","at":"2026-12-01T02:32:30.1342620Z","title":"Buy SAPL","amount":"50.249933000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4e6a-7739-935c-6018390f3f84"},{"id":"order:01a22f72-4be1-707a-a12b-1b693660b6fc","type":"trade","status":"completed","at":"2026-12-01T02:32:29.5053770Z","title":"Buy SAPL","amount":"100.499946000000000000","currency":"USD","instrumentId":"sample-aapl","symbol":"SAPL","side":"buy","referenceId":"01a22f72-4be1-707a-a12b-1b693660b6fc"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f725908747f80ef8e728ea5c791"}
+
+=== real book isolation: practice-only user forbidden on /real/activity ===
+>>> GET /api/v1/real/activity
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQFAD2GOVBH:00000001"}
+
+=== done ===

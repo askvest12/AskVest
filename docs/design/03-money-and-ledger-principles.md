@@ -310,6 +310,24 @@ values and no gain figures. All stored values are USD and convert to the
 requested display currency at read time through the Phase 3 `DisplayFx`
 rates.
 
+## Activity feed
+
+`GET /{practice|real}/activity` is a read model over the sources of truth:
+ledger journals, practice orders and funding records. Each source answers a
+keyset-paged contract scoped to the caller and book (`posted_at, id`
+descending for journals, order time for orders, record time for funding);
+the Portfolio `ActivityService` merges the three newest-first streams into
+one uniform item (`id`, `type`, `status`, `at`, `title`, `amount`,
+`currency`, `instrumentId`, `symbol`, `side`, `referenceId`) and carries a
+per-source position cursor so a page boundary can split a source mid-stream
+without skipping or repeating items. `type` filters map to reason codes,
+order kinds and funding kinds per book; practice books never see funding
+items and real books never see practice orders. `GET .../activity/{feedId}`
+resolves the prefixed id (`journal:`, `order:`, `funding:`) back to its
+source and returns the item plus a source-specific `related` payload; an id
+that does not parse or does not belong to the caller answers
+`resource.not_found`. All money fields serialize as decimal strings.
+
 ## Posting transaction
 
 ```mermaid

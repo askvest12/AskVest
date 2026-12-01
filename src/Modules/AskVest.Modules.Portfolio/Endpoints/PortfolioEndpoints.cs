@@ -56,6 +56,48 @@ public static class PortfolioEndpoints
             .WithName($"Get{book}PortfolioPerformance")
             .WithSummary("Ordered portfolio value points and the contribution-adjusted change for a range.")
             .WithTags("Portfolio");
+
+        group.MapGet("/activity", (HttpContext httpContext, string? type, int? limit, string? cursor, Services.ActivityService activity, CancellationToken cancellationToken) =>
+                GetActivityAsync(httpContext, type, limit, cursor, activity, book, cancellationToken))
+            .WithName($"Get{book}Activity")
+            .WithSummary("The caller's unified activity feed for this book, newest first.")
+            .WithTags("Portfolio");
+
+        group.MapGet("/activity/{feedId}", (HttpContext httpContext, string feedId, Services.ActivityService activity, CancellationToken cancellationToken) =>
+                GetActivityItemAsync(httpContext, feedId, activity, book, cancellationToken))
+            .WithName($"Get{book}ActivityItem")
+            .WithSummary("Public detail for one activity feed item.")
+            .WithTags("Portfolio");
+    }
+
+    private static async Task<IResult> GetActivityAsync(
+        HttpContext httpContext,
+        string? type,
+        int? limit,
+        string? cursor,
+        Services.ActivityService activity,
+        Book book,
+        CancellationToken cancellationToken)
+    {
+        var result = await activity.GetActivityAsync(
+            CurrentUserId(httpContext), book, type, limit, cursor, cancellationToken);
+        return result.IsFailure
+            ? PortfolioResults.Error(result.Error!, httpContext)
+            : PortfolioResults.Ok(result.Value, "Activity loaded.", httpContext);
+    }
+
+    private static async Task<IResult> GetActivityItemAsync(
+        HttpContext httpContext,
+        string feedId,
+        Services.ActivityService activity,
+        Book book,
+        CancellationToken cancellationToken)
+    {
+        var result = await activity.GetActivityItemAsync(
+            CurrentUserId(httpContext), book, feedId, cancellationToken);
+        return result.IsFailure
+            ? PortfolioResults.Error(result.Error!, httpContext)
+            : PortfolioResults.Ok(result.Value, "Activity item loaded.", httpContext);
     }
 
     private static async Task<IResult> GetSummaryAsync(

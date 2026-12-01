@@ -101,6 +101,7 @@ public static class FundingModuleExtensions
         services.AddScoped<FundingPayoutProgressService>();
         services.AddScoped<FundingReservesService>();
         services.AddScoped<AskVest.Modules.Funding.Contracts.IFundingOperator, FundingOperatorService>();
+        services.AddScoped<AskVest.Modules.Funding.Contracts.IFundingActivity, FundingActivityService>();
         services.AddScoped<IOutboxHandler, FundingPayoutSubmitHandler>();
         services.AddSingleton<FundingPayoutProgressJob>();
         services.AddHostedService(provider => provider.GetRequiredService<FundingPayoutProgressJob>());

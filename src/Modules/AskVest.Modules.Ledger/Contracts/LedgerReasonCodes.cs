@@ -17,4 +17,7 @@ public static class LedgerReasonCodes
     public const string Adjustment = "adjustment";
     public const string Conversion = "conversion";
     public const string DepositReversal = "deposit_reversal";
+    public const string GiftHold = "gift_hold";
+    public const string GiftClaim = "gift_claim";
+    public const string GiftRelease = "gift_release";
 }

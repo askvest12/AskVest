@@ -6,6 +6,7 @@ using AskVest.Modules.Compliance;
 using AskVest.Modules.Funding;
 using AskVest.Modules.Identity;
 using AskVest.Modules.Insights;
+using AskVest.Modules.Gifts;
 using AskVest.Modules.Notifications;
 using AskVest.Modules.Learning;
 using AskVest.Modules.Ledger;
@@ -51,6 +52,7 @@ builder.Services.AddWalletsModule(builder.Configuration, builder.Environment);
 builder.Services.AddFundingModule(builder.Configuration, builder.Environment);
 builder.Services.AddInsightsModule(builder.Configuration, builder.Environment);
 builder.Services.AddNotificationsModule(builder.Configuration);
+builder.Services.AddGiftsModule(builder.Configuration);
 builder.Services.AddScoped<IIdempotencyStore, EfIdempotencyStore>();
 builder.Services.AddSingleton<IIdempotencyScopeResolver, AuthenticatedIdempotencyScopeResolver>();
 builder.Services.AddHostedService<IdempotencyCleanupService>();
@@ -173,6 +175,7 @@ api.MapWalletsEndpoints(diagnostics.EnableProbes && !app.Environment.IsProductio
 api.MapFundingEndpoints(diagnostics.EnableProbes && !app.Environment.IsProduction());
 api.MapInsightsEndpoints();
 api.MapNotificationsEndpoints();
+api.MapGiftsEndpoints();
 
 if (docs.Enabled)
 {

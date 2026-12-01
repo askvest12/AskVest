@@ -102,6 +102,11 @@ Pattern `^[a-z]+(_[a-z]+)*(\.[a-z]+(_[a-z]+)*)+$`.
 | `funding.quote_invalid` | 409 | Conversion quote or withdrawal preview expired, used or unknown; the client must request a new one |
 | `funding.quote_unavailable` | 503 | FX provider failure, stale rate or out-of-band jump; fail closed |
 | `funding.unavailable` | 503 | Funding provider failure; fail closed |
+| `gift.recipient_not_found` | 400 | No active account owns the recipient email, or the sender tried to gift themselves |
+| `gift.limit_exceeded` | 429 | A gift limit was exceeded (pending outgoing, per-day sent or received, amount cap) |
+| `gift.claim_invalid` | 403 | Claim code unknown, or the gift is not addressed to the caller's verified email |
+| `gift.claim_locked` | 429 | Too many failed claim attempts on the gift |
+| `gift.not_claimable` | 409 | Gift is claimed, cancelled or expired; only the sender may cancel a pending gift |
 | `idempotency.key_missing` | 400 | State-changing call without `Idempotency-Key` |
 | `idempotency.key_invalid` | 400 | Key fails the format rule |
 | `idempotency.key_reused` | 422 | Same key, different request fingerprint |

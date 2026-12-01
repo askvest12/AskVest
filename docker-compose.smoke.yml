@@ -172,6 +172,8 @@ services:
       Funding__FreshDepositLockHours: "0.002"
       Funding__BeneficiaryCoolingOffHours: "0.002"
       Funding__ReviewMinAccountAgeHours: "0"
+      Gifts__ExpiryJobIntervalSeconds: "30"
+      Gifts__ClaimMaxAttempts: "5"
     ports: !override
       - "127.0.0.1:${ASKVEST_SMOKE_API_PORT:-5081}:8080"
 

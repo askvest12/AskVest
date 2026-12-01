@@ -367,6 +367,96 @@ namespace AskVest.Modules.Trading.Migrations
                             t.HasCheckConstraint("ck_quotes_state", "state IN ('open', 'used')");
                         });
                 });
+
+            modelBuilder.Entity("AskVest.Modules.Trading.Persistence.Entities.TradingReconciliationFinding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssetCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("asset_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("Delta")
+                        .HasColumnType("numeric(28,18)")
+                        .HasColumnName("delta");
+
+                    b.Property<decimal>("GatewayAmount")
+                        .HasColumnType("numeric(28,18)")
+                        .HasColumnName("gateway_amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("LocalAmount")
+                        .HasColumnType("numeric(28,18)")
+                        .HasColumnName("local_amount");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reconciliation_findings");
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_reconciliation_findings_created_at_id");
+
+                    b.ToTable("reconciliation_findings", "trading", t =>
+                        {
+                            t.HasCheckConstraint("ck_reconciliation_findings_kind", "kind IN ('position', 'cash')");
+                        });
+                });
+
+            modelBuilder.Entity("AskVest.Modules.Trading.Persistence.Entities.TradingSwitch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EngagedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("engaged_at");
+
+                    b.Property<string>("InstrumentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("instrument_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trading_switches");
+
+                    b.HasIndex("InstrumentId", "ReleasedAt")
+                        .HasDatabaseName("ix_trading_switches_instrument_id_released_at");
+
+                    b.ToTable("trading_switches", "trading");
+                });
 #pragma warning restore 612, 618
         }
     }

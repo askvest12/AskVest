@@ -85,6 +85,7 @@ services:
       Assistant__MessagesPerDay: "50"
       Assistant__MessageTimeBudgetSeconds: "10"
       Trading__ProgressIntervalSeconds: "1"
+      Trading__ReconciliationIntervalMinutes: "1"
       Trading__Fake__FillDelaySeconds: "1"
       Trading__Fake__SubmitDelaySeconds: "1"
       Trading__Fake__SpreadPercent: "0.5"

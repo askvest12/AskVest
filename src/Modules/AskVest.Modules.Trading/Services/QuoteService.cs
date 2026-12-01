@@ -26,6 +26,7 @@ internal sealed class QuoteService(
     IMarketData marketData,
     ILedger ledger,
     GatewayRegistry gateways,
+    TradingOperatorService switches,
     IOptions<TradingOptions> options,
     TimeProvider timeProvider,
     ILogger<QuoteService> logger)
@@ -76,6 +77,13 @@ internal sealed class QuoteService(
         {
             return Result.Failure<TradingQuote>(TradingResults.NotAvailable(
                 parsed.Side == OrderSide.Buy ? "buy_disabled" : "sell_disabled"));
+        }
+
+        var halted = await switches.EngagedReasonAsync(token.InstrumentId, cancellationToken);
+        if (halted is not null)
+        {
+            return Result.Failure<TradingQuote>(TradingResults.NotAvailable(
+                halted == "global" ? "trading_disabled" : "instrument_disabled"));
         }
 
         if (!gateways.TryResolve(token.GatewayKey, out var gateway))

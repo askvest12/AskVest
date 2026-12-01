@@ -36,6 +36,12 @@ public sealed class TradingOptions
     /// </summary>
     public int ProgressIntervalSeconds { get; set; } = 5;
 
+    /// <summary>
+    /// How often the reconciliation job compares gateway positions and cash
+    /// against local records.
+    /// </summary>
+    public int ReconciliationIntervalMinutes { get; set; } = 60;
+
     public int SubmissionStuckSeconds { get; set; } = 60;
 
     public int SubmittedTimeoutSeconds { get; set; } = 900;

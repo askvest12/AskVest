@@ -168,6 +168,56 @@ internal sealed class FakeIssuerGateway(
         return Task.FromResult(new GatewayOrderStatus(GatewayStatusKind.Filled, fill, null));
     }
 
+    public Task<GatewayPositionsSnapshot> GetPositionsSnapshotAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var positions = new Dictionary<Guid, decimal>();
+        var cash = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var order in _orders.Values)
+        {
+            var status = EffectiveStatus(order);
+            if (status.Kind != GatewayStatusKind.Filled || status.Fill is null)
+            {
+                continue;
+            }
+
+            var request = order.Request;
+            var sign = request.Side == OrderSide.Buy ? 1m : -1m;
+            positions[request.Token.TokenId] =
+                positions.GetValueOrDefault(request.Token.TokenId)
+                + sign * status.Fill.Quantity;
+            cash[request.SettlementAsset] = cash.GetValueOrDefault(request.SettlementAsset)
+                - sign * status.Fill.Total;
+        }
+
+        return Task.FromResult(new GatewayPositionsSnapshot(
+            positions.Select(pair => new GatewayPosition(pair.Key, pair.Value)).ToArray(),
+            cash.Select(pair => new GatewayCashBalance(pair.Key, pair.Value)).ToArray()));
+    }
+
+    private GatewayOrderStatus EffectiveStatus(StoredOrder order)
+    {
+        if (string.Equals(order.Scenario, "rejected", StringComparison.Ordinal))
+        {
+            return new GatewayOrderStatus(GatewayStatusKind.Rejected, null, "gateway_rejected");
+        }
+
+        var delaySeconds = order.Scenario == "delayed_fill"
+            ? options.Value.Fake.FillDelaySeconds * 4
+            : options.Value.Fake.FillDelaySeconds;
+        if (timeProvider.GetUtcNow() < order.SubmittedAt + TimeSpan.FromSeconds(delaySeconds))
+        {
+            return new GatewayOrderStatus(GatewayStatusKind.Pending, null, null);
+        }
+
+        var request = order.Request;
+        var fill = order.Scenario == "fill_mismatch"
+            ? MismatchedFill(request)
+            : ExactFill(request);
+        return new GatewayOrderStatus(GatewayStatusKind.Filled, fill, null);
+    }
+
     /// <summary>
     /// Test and probe hook: overrides the configured scenario at runtime. The
     /// fake is refused in Production, so this can never arm a live venue.

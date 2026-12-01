@@ -48,6 +48,12 @@ public static class TradingModuleExtensions
         services.AddScoped<OrderService>();
         services.AddScoped<OrderSubmissionService>();
         services.AddScoped<OrderProgressService>();
+        services.AddScoped<TradingOperatorService>();
+        services.AddScoped<Contracts.ITradingOperator>(
+            provider => provider.GetRequiredService<TradingOperatorService>());
+        services.AddScoped<TradingReconciliationService>();
+        services.AddSingleton<TradingReconciliationJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<TradingReconciliationJob>());
         services.AddScoped<IOutboxHandler, TradingSubmitHandler>();
         services.AddSingleton<TradingProgressJob>();
         services.AddHostedService(provider => provider.GetRequiredService<TradingProgressJob>());

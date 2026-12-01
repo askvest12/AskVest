@@ -82,3 +82,24 @@ public sealed record GatewayOrderStatus(
     GatewayStatusKind Kind,
     GatewayFillTerms? Fill,
     string? ReasonCode);
+
+/// <summary>
+/// One token position the gateway reports for the venue account: the
+/// catalog token id and the net quantity held on behalf of users.
+/// </summary>
+public sealed record GatewayPosition(Guid TokenId, decimal Quantity);
+
+/// <summary>
+/// One settlement-currency balance the gateway reports: net cash it holds
+/// or owes across all submitted orders.
+/// </summary>
+public sealed record GatewayCashBalance(string AssetCode, decimal Amount);
+
+/// <summary>
+/// The gateway's view of venue holdings used by reconciliation. Positions
+/// cover tokens; cash covers settlement assets. Both are aggregate across
+/// users because the gateway sees one venue account.
+/// </summary>
+public sealed record GatewayPositionsSnapshot(
+    IReadOnlyList<GatewayPosition> Positions,
+    IReadOnlyList<GatewayCashBalance> Cash);

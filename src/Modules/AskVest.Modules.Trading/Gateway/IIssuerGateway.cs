@@ -38,4 +38,13 @@ public interface IIssuerGateway
     Task<GatewayOrderStatus> GetOrderStatusAsync(
         string ourReference,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads the venue's aggregate token positions and settlement cash for
+    /// reconciliation. A gateway that cannot report positions returns an
+    /// empty snapshot; callers treat missing data as unverifiable, never as
+    /// zero.
+    /// </summary>
+    Task<GatewayPositionsSnapshot> GetPositionsSnapshotAsync(
+        CancellationToken cancellationToken = default);
 }

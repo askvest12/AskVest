@@ -12,7 +12,7 @@ namespace AskVest.IntegrationTests.Compliance;
 internal static class ComplianceTestUsers
 {
     public const string GoodPassword = "CorrectHorse9";
-    private const string TermsHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    internal const string TermsHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string PrivacyHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private const string RiskHash = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
     private const string TokenHash = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";

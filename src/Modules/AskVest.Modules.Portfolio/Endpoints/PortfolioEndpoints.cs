@@ -16,6 +16,12 @@ public static class PortfolioEndpoints
         MapBookPortfolio(api.MapGroup("/practice").RequireAuthorization(CompliancePolicyNames.PracticeEligible), Book.Practice);
         MapBookPortfolio(api.MapGroup("/real").RequireAuthorization(CompliancePolicyNames.RealEligible), Book.Real);
 
+        var onboarding = api.MapGroup("/onboarding").WithTags("Onboarding");
+        onboarding.MapGet("/checklist", (HttpContext httpContext, Services.OnboardingChecklistService checklist, CancellationToken cancellationToken) =>
+                GetChecklistAsync(httpContext, checklist, cancellationToken))
+            .WithName("GetOnboardingChecklist")
+            .WithSummary("The finish-setup checklist derived from real account, verification, funding and investment state.");
+
         var watchlist = api.MapGroup("/watchlist").WithTags("Portfolio");
         watchlist.MapGet("/", (HttpContext httpContext, IPortfolio portfolio, CancellationToken cancellationToken) =>
                 ListWatchlistAsync(httpContext, portfolio, cancellationToken))
@@ -190,6 +196,15 @@ public static class PortfolioEndpoints
         return result.IsFailure
             ? PortfolioResults.Error(result.Error!, httpContext)
             : PortfolioResults.Ok(new { instrumentId }, "Watchlist item removed.", httpContext);
+    }
+
+    private static async Task<IResult> GetChecklistAsync(
+        HttpContext httpContext,
+        Services.OnboardingChecklistService checklist,
+        CancellationToken cancellationToken)
+    {
+        var result = await checklist.GetChecklistAsync(CurrentUserId(httpContext), cancellationToken);
+        return PortfolioResults.Ok(result, "Onboarding checklist loaded.", httpContext);
     }
 
     private static Guid CurrentUserId(HttpContext httpContext)

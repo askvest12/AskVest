@@ -64,6 +64,7 @@ Pattern `^[a-z]+(_[a-z]+)*(\.[a-z]+(_[a-z]+)*)+$`.
 | `compliance.not_eligible` | 403 | Practice or Real gate failed; one detail per blocker reason code |
 | `compliance.consent_version_mismatch` | 409 | Consent request does not match current document versions |
 | `compliance.kyc_attempts_exhausted` | 409 | KYC attempt limit reached |
+| `compliance.identity_verification_required` | 403 | Real-money action attempted while identity verification is not approved; the app routes the user to the verify step |
 | `webhook.invalid_signature` | 401 | Webhook signature verification failed |
 | `webhook.stale_timestamp` | 400 | Webhook timestamp missing or outside tolerance |
 | `ledger.unbalanced` | 422 | Journal entries do not sum to zero per asset |

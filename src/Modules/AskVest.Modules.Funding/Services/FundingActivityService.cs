@@ -216,6 +216,12 @@ internal sealed class FundingActivityService(FundingDbContext db) : IFundingActi
             row.FeeAmount, null, row.CreatedAt, row.CompletedAt);
     }
 
+    public async Task<bool> HasCreditedDepositAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+        => await db.Deposits.AsNoTracking()
+            .AnyAsync(d => d.UserId == userId && d.State == DepositState.Credited, cancellationToken);
+
     private static string NormalizeStatus(string kind, string state) => kind switch
     {
         "deposit" => state switch

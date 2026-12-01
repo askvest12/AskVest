@@ -77,4 +77,9 @@ public static class ErrorCodes
     public const string FundingQuoteInvalid = "funding.quote_invalid";
     public const string FundingQuoteUnavailable = "funding.quote_unavailable";
     public const string FundingUnavailable = "funding.unavailable";
+    public const string GiftRecipientNotFound = "gift.recipient_not_found";
+    public const string GiftLimitExceeded = "gift.limit_exceeded";
+    public const string GiftClaimInvalid = "gift.claim_invalid";
+    public const string GiftClaimLocked = "gift.claim_locked";
+    public const string GiftNotClaimable = "gift.not_claimable";
 }

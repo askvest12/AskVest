@@ -1,0 +1,292 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a231180d7179409e543a1a8b0f0bdf"}
+
+=== users A (sender), B (recipient), C (other) ===
+>>> A login ok
+>>> B login ok
+>>> C login ok
+--- real-ready all three (docs, country, quiz, PIN, KYC) ---
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a231183e9a7702aa8c6a7a0108436c"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p15-country-1796119989-3124
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a231183fed76809dd1cc385042d766"}
+
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p15-quiz-1796119989-2121
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a2311840da70dc88b91a5d7032f3c4"}
+
+>>> POST /api/v1/account/pin  Idempotency-Key: p15-pin-1796119989-29518
+>>> body: {"password":"CorrectHorseSmoke15","pin":"246802"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a2311841b67f998c5344482a25f665"}
+
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a23118449b7bc4ba7643b79e848008"}
+
+--- A ready
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a2311844fe7e65a7d1e679bc81ca21"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p15-country-1796119989-14972
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a2311845b47801b34f0ee4fb79c7cc"}
+
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p15-quiz-1796119989-16158
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a23118460d7209ba476d9f5f83dab2"}
+
+>>> POST /api/v1/account/pin  Idempotency-Key: p15-pin-1796119989-26929
+>>> body: {"password":"CorrectHorseSmoke15","pin":"246802"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a2311846787b3b8d897532b14cba49"}
+
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a23118482c712e9986ded310df45b8"}
+
+--- B ready
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a23118485c7a7ca7221226596bd61d"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p15-country-1796119989-29337
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a23118493372e08272fcdfa29c24ac"}
+
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p15-quiz-1796119989-13061
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a2311849797a5388d9fc37b451ea21"}
+
+>>> POST /api/v1/account/pin  Idempotency-Key: p15-pin-1796119989-1246
+>>> body: {"password":"CorrectHorseSmoke15","pin":"246802"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a2311849d77e1383a362398f0e9e55"}
+
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a231184b7777b1b890113e17c0f66c"}
+
+--- C ready
+=== sender funded USD 200 via diagnostics ledger-post ===
+>>> POST /api/v1/real/diagnostics/ledger-post  Idempotency-Key: p15-ledger-a-1796119989
+>>> body: {"kind":"credit","asset":"USD","amount":"200"}
+<<< 200
+{"success":true,"message":"Probe journal posted.","data":{"journalId":"01a23118-4bbc-7afd-b5ab-446ae1d127ee","book":"real","reasonCode":"deposit","postedAt":"2026-12-01T10:13:25.5640268Z"},"error":null,"correlationId":"01a231184b9d713d8850a5473ea7f301"}
+
+>>> A USD available before: 200
+=== negative: unknown recipient, self gift, bad amount ===
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g-neg1-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"10","recipientEmail":"nobody-1796119989@smoke.test"}
+<<< 400
+{"success":false,"message":"No eligible recipient exists for that email address.","data":null,"error":{"code":"gift.recipient_not_found","details":null},"correlationId":"01a231184cc9700e895a5715e988498a"}
+
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g-neg2-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"10","recipientEmail":"gift-a-1796119989@smoke.test"}
+<<< 400
+{"success":false,"message":"No eligible recipient exists for that email address.","data":null,"error":{"code":"gift.recipient_not_found","details":null},"correlationId":"01a231184d1879dcaab5b5e7a325e581"}
+
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g-neg3-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"-5","recipientEmail":"gift-b-1796119989@smoke.test"}
+<<< 400
+{"success":false,"message":"The gift amount must be positive.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a231184d387700853394b7aff5456e"}
+
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g-neg4-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"10","recipientEmail":"gift-b-1796119989@smoke.test"}
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFIE8KD4BM:00000001"}
+
+=== create cash gift: 60 USD to B ===
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g1-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"60","recipientEmail":"gift-b-1796119989@smoke.test","message":"go use it wisely"}
+<<< 201
+{"success":true,"message":"Gift created. Share the claim code with the recipient.","data":{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"pending","direction":"sent","expiresAt":"2026-12-31T10:13:26.1262694Z","createdAt":"2026-12-01T10:13:26.1262694Z","claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"},"error":null,"correlationId":"01a231184d887d1fb037d2b36ba7e4d0"}
+
+>>> gift id: 01a23118-4e33-762a-a7b5-e9360ae120af
+>>> claim code (shown once): X8QK9VH66473NT34CNG2BVF65JGRFR2A
+>>> A USD available after hold: 140  held: 60
+>>> A USD available after hold: 140  held: 60
+=== idempotent replay of create (same key) -> conflict ===
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g1-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"60","recipientEmail":"gift-b-1796119989@smoke.test","message":"go use it wisely"}
+<<< 409
+{"success":false,"message":"This idempotency key was already used for a gift.","data":null,"error":{"code":"idempotency.key_reused","details":null},"correlationId":"01a2311850747966bee684303ee8710f"}
+
+=== lists: sender sees sent, recipient sees received ===
+>>> GET /api/v1/real/gifts
+<<< 200
+{"success":true,"message":"Gifts loaded.","data":[{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"pending","direction":"sent","expiresAt":"2026-12-31T10:13:26.1262690Z","resolvedAt":null,"createdAt":"2026-12-01T10:13:26.1262690Z"}],"error":null,"correlationId":"01a2311850967435acac50ee4083be66"}
+
+>>> GET /api/v1/real/gifts
+<<< 200
+{"success":true,"message":"Gifts loaded.","data":[{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"pending","direction":"received","expiresAt":"2026-12-31T10:13:26.1262690Z","resolvedAt":null,"createdAt":"2026-12-01T10:13:26.1262690Z"}],"error":null,"correlationId":"01a2311850ce75f68025a0de0ebdebb7"}
+
+>>> GET /api/v1/real/gifts/01a23118-4e33-762a-a7b5-e9360ae120af
+<<< 200
+{"success":true,"message":"Gift loaded.","data":{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"pending","direction":"received","expiresAt":"2026-12-31T10:13:26.1262690Z","resolvedAt":null,"createdAt":"2026-12-01T10:13:26.1262690Z"},"error":null,"correlationId":"01a2311850ec7ad2b5a12bf482f49c3e"}
+
+>>> GET /api/v1/real/gifts/01a23118-4e33-762a-a7b5-e9360ae120af
+<<< 404
+{"success":false,"message":"The gift was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a231185119701eac139ca28f11229b"}
+
+=== claim attempts: C (not addressed) and A (sender) rejected ===
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-c-1796119989
+>>> body: {"claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"}
+<<< 403
+{"success":false,"message":"The claim code is invalid or the gift is not addressed to this account.","data":null,"error":{"code":"gift.claim_invalid","details":null},"correlationId":"01a2311851387c11b7e560d40e1a26c6"}
+
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-a-1796119989
+>>> body: {"claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"}
+<<< 403
+{"success":false,"message":"The sender cannot claim their own gift.","data":null,"error":{"code":"gift.claim_invalid","details":null},"correlationId":"01a2311851c277bbaa4a437f0ae6cec1"}
+
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-bad-1796119989
+>>> body: {"claimCode":"WRONGCODE0000000000000000000000000"}
+<<< 403
+{"success":false,"message":"The claim code is invalid or the gift is not addressed to this account.","data":null,"error":{"code":"gift.claim_invalid","details":null},"correlationId":"01a23118522d7612bbfc600238b9e2b1"}
+
+=== B claims the gift ===
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-b-1796119989
+>>> body: {"claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"}
+<<< 200
+{"success":true,"message":"Gift claimed.","data":{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"claimed","direction":"received","expiresAt":"2026-12-31T10:13:26.1262690Z","resolvedAt":"2026-12-01T10:13:27.3849320Z","createdAt":"2026-12-01T10:13:26.1262690Z"},"error":null,"correlationId":"01a23118528d7b2581ad9e15e0bd3603"}
+
+>>> A USD available: 140  held: 0
+>>> B USD available: 60  held: 0
+=== claim idempotent replay (same key) -> stored response ===
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-b-1796119989
+>>> body: {"claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"}
+<<< 200
+{"success":true,"message":"Gift claimed.","data":{"id":"01a23118-4e33-762a-a7b5-e9360ae120af","kind":"cash","assetCode":"USD","tokenId":null,"amount":"60","message":"go use it wisely","status":"claimed","direction":"received","expiresAt":"2026-12-31T10:13:26.1262690Z","resolvedAt":"2026-12-01T10:13:27.3849320Z","createdAt":"2026-12-01T10:13:26.1262690Z"},"error":null,"correlationId":"01a23118528d7b2581ad9e15e0bd3603"}
+
+=== second claim with new key -> 409 not claimable ===
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim-b2-1796119989
+>>> body: {"claimCode":"X8QK9VH66473NT34CNG2BVF65JGRFR2A"}
+<<< 409
+{"success":false,"message":"This gift is no longer claimable.","data":null,"error":{"code":"gift.not_claimable","details":null},"correlationId":"01a2311854bc7382807eb2cdb984addf"}
+
+=== notifications: B got gift_sent, A got gift_claimed ===
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a23118-4e8b-767d-b95b-885a55005942","category":"gifts","book":"real","type":"gift_sent","title":"You received a gift","body":"A gift is waiting for you. Open the app to claim it before it expires.","referenceType":"Gift","referenceId":"01a231184e33762aa7b5e9360ae120af","createdAt":"2026-12-01T10:13:26.2834910Z","readAt":null},{"id":"01a23118-4839-7544-8fa3-99e7a890b4f9","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a23118203a7d4891ace98f999ab921","createdAt":"2026-12-01T10:13:24.6658340Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":2},"error":null,"correlationId":"01a2311854e577278bc8a06a44c7e99d"}
+
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a23118-52e8-72a3-9d99-f204f01cea23","category":"gifts","book":"real","type":"gift_claimed","title":"Your gift was claimed","body":"The recipient claimed your gift.","referenceType":"Gift","referenceId":"01a231184e33762aa7b5e9360ae120af","createdAt":"2026-12-01T10:13:27.4005640Z","readAt":null},{"id":"01a23118-44e0-7516-a695-da74b9944051","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a231180e5c7b04b786bb64d8104232","createdAt":"2026-12-01T10:13:23.8088350Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":2},"error":null,"correlationId":"01a2311855327274b52da48b2a5ce9d3"}
+
+=== token gift: credit A 5 units of a sample token, gift 3 to B ===
+>>> token: id=01a23040-9075-7da5-b56c-811e59014059 asset=SMPNVDA1
+>>> POST /api/v1/real/diagnostics/ledger-post  Idempotency-Key: p15-ledger-tok-1796119989
+>>> body: {"kind":"credit","asset":"SMPNVDA1","amount":"5"}
+<<< 200
+{"success":true,"message":"Probe journal posted.","data":{"journalId":"01a23118-5687-7b19-8459-af02b8b9ff1f","book":"real","reasonCode":"deposit","postedAt":"2026-12-01T10:13:28.3271536Z"},"error":null,"correlationId":"01a23118566f75c7983f0dce423055e0"}
+
+>>> A SMPNVDA1 available before gift: 5
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g2-1796119989
+>>> body: {"kind":"token","tokenId":"01a23040-9075-7da5-b56c-811e59014059","amount":"3","recipientEmail":"gift-b-1796119989@smoke.test"}
+<<< 201
+{"success":true,"message":"Gift created. Share the claim code with the recipient.","data":{"id":"01a23118-5713-76cf-aaee-c7efc01a687f","kind":"token","assetCode":"SMPNVDA1","tokenId":"01a23040-9075-7da5-b56c-811e59014059","amount":"3","message":null,"status":"pending","direction":"sent","expiresAt":"2026-12-31T10:13:28.4648796Z","createdAt":"2026-12-01T10:13:28.4648796Z","claimCode":"GVHMS1SEVY9KB4E8D6WHT4C07TKRZ8EJ"},"error":null,"correlationId":"01a2311857007008ab131dcd18ac0748"}
+
+>>> A SMPNVDA1 held: 3
+>>> POST /api/v1/real/gifts/claim  Idempotency-Key: p15-claim2-1796119989
+>>> body: {"claimCode":"GVHMS1SEVY9KB4E8D6WHT4C07TKRZ8EJ"}
+<<< 200
+{"success":true,"message":"Gift claimed.","data":{"id":"01a23118-5713-76cf-aaee-c7efc01a687f","kind":"token","assetCode":"SMPNVDA1","tokenId":"01a23040-9075-7da5-b56c-811e59014059","amount":"3","message":null,"status":"claimed","direction":"received","expiresAt":"2026-12-31T10:13:28.4648790Z","resolvedAt":"2026-12-01T10:13:28.7976568Z","createdAt":"2026-12-01T10:13:28.4648790Z"},"error":null,"correlationId":"01a23118581978809f3da909d5b736ad"}
+
+>>> A SMPNVDA1 available: 2  held: 0
+>>> B SMPNVDA1 available: 3
+=== cancel path: gift 3 -> sender cancels ===
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g3-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"25","recipientEmail":"gift-b-1796119989@smoke.test"}
+<<< 201
+{"success":true,"message":"Gift created. Share the claim code with the recipient.","data":{"id":"01a23118-59f9-7245-8c7d-a6cba358ea7d","kind":"cash","assetCode":"USD","tokenId":null,"amount":"25","message":null,"status":"pending","direction":"sent","expiresAt":"2026-12-31T10:13:29.2065340Z","createdAt":"2026-12-01T10:13:29.2065340Z","claimCode":"810AZ5ZHBHKYZDHCYT01F37P9RQ2YC76"},"error":null,"correlationId":"01a2311859e97e60bced358407f78385"}
+
+>>> POST /api/v1/real/gifts/01a23118-59f9-7245-8c7d-a6cba358ea7d/cancel  Idempotency-Key: p15-cancel-1796119989
+>>> body: {}
+<<< 200
+{"success":true,"message":"Gift cancelled.","data":{"cancelled":true},"error":null,"correlationId":"01a231185a5470d08bf652afd2415bb4"}
+
+>>> POST /api/v1/real/gifts/01a23118-59f9-7245-8c7d-a6cba358ea7d/cancel  Idempotency-Key: p15-cancel2-1796119989
+>>> body: {}
+<<< 409
+{"success":false,"message":"Only a pending gift can be cancelled.","data":null,"error":{"code":"gift.not_claimable","details":null},"correlationId":"01a231185ac17d8798da3eecde49cb44"}
+
+>>> A USD available after cancel: 140  held: 0
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a23118-5a81-7d6a-8967-67b16dec69a9","category":"gifts","book":"real","type":"gift_cancelled","title":"A gift was cancelled","body":"A gift addressed to you was cancelled by the sender.","referenceType":"Gift","referenceId":"01a2311859f972458c7da6cba358ea7d","createdAt":"2026-12-01T10:13:29.3455560Z","readAt":null},{"id":"01a23118-5a0f-7174-a090-124528fe7859","category":"gifts","book":"real","type":"gift_sent","title":"You received a gift","body":"A gift is waiting for you. Open the app to claim it before it expires.","referenceType":"Gift","referenceId":"01a2311859f972458c7da6cba358ea7d","createdAt":"2026-12-01T10:13:29.2316940Z","readAt":null},{"id":"01a23118-5728-7ae9-89fe-a027f28552a2","category":"gifts","book":"real","type":"gift_sent","title":"You received a gift","body":"A gift is waiting for you. Open the app to claim it before it expires.","referenceType":"Gift","referenceId":"01a23118571376cfaaeec7efc01a687f","createdAt":"2026-12-01T10:13:28.4887580Z","readAt":null},{"id":"01a23118-4e8b-767d-b95b-885a55005942","category":"gifts","book":"real","type":"gift_sent","title":"You received a gift","body":"A gift is waiting for you. Open the app to claim it before it expires.","referenceType":"Gift","referenceId":"01a231184e33762aa7b5e9360ae120af","createdAt":"2026-12-01T10:13:26.2834910Z","readAt":null},{"id":"01a23118-4839-7544-8fa3-99e7a890b4f9","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a23118203a7d4891ace98f999ab921","createdAt":"2026-12-01T10:13:24.6658340Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":5},"error":null,"correlationId":"01a231185fe77929aebfebac3667f287"}
+
+=== expiry path: gift 4, force expires_at into the past, wait for job ===
+>>> POST /api/v1/real/gifts  Idempotency-Key: p15-g4-1796119989
+>>> body: {"kind":"cash","assetCode":"USD","amount":"10","recipientEmail":"gift-b-1796119989@smoke.test"}
+<<< 201
+{"success":true,"message":"Gift created. Share the claim code with the recipient.","data":{"id":"01a23118-602b-74a6-9845-04010ca66592","kind":"cash","assetCode":"USD","tokenId":null,"amount":"10","message":null,"status":"pending","direction":"sent","expiresAt":"2026-12-31T10:13:30.7924580Z","createdAt":"2026-12-01T10:13:30.7924580Z","claimCode":"AWNQKXH3RHKE3ZHKKD3YMJPPWXQ74AN2"},"error":null,"correlationId":"01a23118601a7c2198021781957dadc5"}
+
+UPDATE 1
+>>> waiting up to 90s for expiry job (interval 30s)...
+>>> gift4 final state: expired
+>>> A USD available after expiry: 140  held: 0
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a23118-6d2f-798a-990b-01a20fcc8d7c","category":"gifts","book":"real","type":"gift_expired","title":"A gift expired","body":"A gift you sent expired before it was claimed. The value was returned to you.","referenceType":"Gift","referenceId":"01a23118602b74a6984504010ca66592","createdAt":"2026-12-01T10:13:34.1273630Z","readAt":null},{"id":"01a23118-586b-7927-8fa2-e0080d7d02a1","category":"gifts","book":"real","type":"gift_claimed","title":"Your gift was claimed","body":"The recipient claimed your gift.","referenceType":"Gift","referenceId":"01a23118571376cfaaeec7efc01a687f","createdAt":"2026-12-01T10:13:28.8112110Z","readAt":null},{"id":"01a23118-52e8-72a3-9d99-f204f01cea23","category":"gifts","book":"real","type":"gift_claimed","title":"Your gift was claimed","body":"The recipient claimed your gift.","referenceType":"Gift","referenceId":"01a231184e33762aa7b5e9360ae120af","createdAt":"2026-12-01T10:13:27.4005640Z","readAt":null},{"id":"01a23118-44e0-7516-a695-da74b9944051","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a231180e5c7b04b786bb64d8104232","createdAt":"2026-12-01T10:13:23.8088350Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":4},"error":null,"correlationId":"01a231187b0e7ad5a37dc92b8e47d217"}
+
+=== activity feed: gift items for sender and recipient ===
+>>> GET /api/v1/real/activity?type=gift&limit=10
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"gift:01a23118-602b-74a6-9845-04010ca66592","type":"gift","status":"expired","at":"2026-12-01T10:13:30.7924580Z","title":"Gift","amount":"10","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-602b-74a6-9845-04010ca66592"},{"id":"gift:01a23118-59f9-7245-8c7d-a6cba358ea7d","type":"gift","status":"cancelled","at":"2026-12-01T10:13:29.2065340Z","title":"Gift","amount":"25","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-59f9-7245-8c7d-a6cba358ea7d"},{"id":"gift:01a23118-5713-76cf-aaee-c7efc01a687f","type":"gift","status":"completed","at":"2026-12-01T10:13:28.4648790Z","title":"Gift","amount":"3","currency":"SMPNVDA1","instrumentId":"sample-nvda","symbol":"SNVDA","side":"sent","referenceId":"01a23118-5713-76cf-aaee-c7efc01a687f"},{"id":"gift:01a23118-4e33-762a-a7b5-e9360ae120af","type":"gift","status":"completed","at":"2026-12-01T10:13:26.1262690Z","title":"Gift","amount":"60","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-4e33-762a-a7b5-e9360ae120af"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a231187b4871b2870c782e01ea5dd8"}
+
+>>> GET /api/v1/real/activity?type=gift&limit=10
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"gift:01a23118-602b-74a6-9845-04010ca66592","type":"gift","status":"expired","at":"2026-12-01T10:13:30.7924580Z","title":"Gift","amount":"10","currency":"USD","instrumentId":null,"symbol":null,"side":"received","referenceId":"01a23118-602b-74a6-9845-04010ca66592"},{"id":"gift:01a23118-59f9-7245-8c7d-a6cba358ea7d","type":"gift","status":"cancelled","at":"2026-12-01T10:13:29.2065340Z","title":"Gift","amount":"25","currency":"USD","instrumentId":null,"symbol":null,"side":"received","referenceId":"01a23118-59f9-7245-8c7d-a6cba358ea7d"},{"id":"gift:01a23118-5713-76cf-aaee-c7efc01a687f","type":"gift","status":"completed","at":"2026-12-01T10:13:28.4648790Z","title":"Gift","amount":"3","currency":"SMPNVDA1","instrumentId":"sample-nvda","symbol":"SNVDA","side":"received","referenceId":"01a23118-5713-76cf-aaee-c7efc01a687f"},{"id":"gift:01a23118-4e33-762a-a7b5-e9360ae120af","type":"gift","status":"completed","at":"2026-12-01T10:13:26.1262690Z","title":"Gift","amount":"60","currency":"USD","instrumentId":null,"symbol":null,"side":"received","referenceId":"01a23118-4e33-762a-a7b5-e9360ae120af"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a231187c2e7b1ab7d630f0e2230ed2"}
+
+>>> GET /api/v1/real/activity?type=gift&limit=10
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a231187c5574e69f165f68624f8202"}
+
+>>> detail for feed id:  (as sender)
+>>> GET /api/v1/real/activity/
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"gift:01a23118-602b-74a6-9845-04010ca66592","type":"gift","status":"expired","at":"2026-12-01T10:13:30.7924580Z","title":"Gift","amount":"10","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-602b-74a6-9845-04010ca66592"},{"id":"gift:01a23118-59f9-7245-8c7d-a6cba358ea7d","type":"gift","status":"cancelled","at":"2026-12-01T10:13:29.2065340Z","title":"Gift","amount":"25","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-59f9-7245-8c7d-a6cba358ea7d"},{"id":"gift:01a23118-5713-76cf-aaee-c7efc01a687f","type":"gift","status":"completed","at":"2026-12-01T10:13:28.4648790Z","title":"Gift","amount":"3","currency":"SMPNVDA1","instrumentId":"sample-nvda","symbol":"SNVDA","side":"sent","referenceId":"01a23118-5713-76cf-aaee-c7efc01a687f"},{"id":"gift:01a23118-4e33-762a-a7b5-e9360ae120af","type":"gift","status":"completed","at":"2026-12-01T10:13:26.1262690Z","title":"Gift","amount":"60","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-4e33-762a-a7b5-e9360ae120af"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a231187ced72de8a415e6c078a3d6a"}
+
+>>> same detail as unrelated user C (expect 404)
+>>> GET /api/v1/real/activity/
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a231187d367cd0b69ec1804bcf2d52"}
+
+=== DB state: gifts table + hashed codes + notification dedupe ===
+01a23114-0833-73d5-b6b5-a93453139856|cash|USD|60|claimed|1|1b7b80e4a72b|f
+01a23114-1017-7610-b185-69b28655b0c8|token|SMPNVDA1|3|claimed|0|a33658a2d0b2|f
+01a23114-126b-7bc6-a6ec-3a29966f2db2|cash|USD|25|cancelled|0|458dbcfb12bd|f
+01a23114-18a2-7464-92e6-ec4cc163e974|cash|USD|10|expired|0|20bfea4c6918|t
+01a23118-4e33-762a-a7b5-e9360ae120af|cash|USD|60|claimed|1|9c2bb3a013a4|f
+01a23118-5713-76cf-aaee-c7efc01a687f|token|SMPNVDA1|3|claimed|0|0243dfb1e21e|f
+01a23118-59f9-7245-8c7d-a6cba358ea7d|cash|USD|25|cancelled|0|e99dc301a754|f
+01a23118-602b-74a6-9845-04010ca66592|cash|USD|10|expired|0|acc83e54aba6|t
+gift_sent|gifts|real|gift:01a231184e33762aa7b5e9360ae120af:sent
+gift_claimed|gifts|real|gift:01a231184e33762aa7b5e9360ae120af:claimed
+gift_sent|gifts|real|gift:01a23118571376cfaaeec7efc01a687f:sent
+gift_claimed|gifts|real|gift:01a23118571376cfaaeec7efc01a687f:claimed
+gift_sent|gifts|real|gift:01a2311859f972458c7da6cba358ea7d:sent
+gift_cancelled|gifts|real|gift:01a2311859f972458c7da6cba358ea7d:cancelled
+gift_sent|gifts|real|gift:01a23118602b74a6984504010ca66592:sent
+gift_expired|gifts|real|gift:01a23118602b74a6984504010ca66592:expired
+gift_claim|4
+gift_hold|8
+gift_release|4
+>>> GET /api/v1/real/activity/gift:01a23118-4e33-762a-a7b5-e9360ae120af (as sender A)
+{"success":true,"message":"Activity item loaded.","data":{"item":{"id":"gift:01a23118-4e33-762a-a7b5-e9360ae120af","type":"gift","status":"completed","at":"2026-12-01T10:13:27.3849320Z","title":"Gift","amount":"60","currency":"USD","instrumentId":null,"symbol":null,"side":"sent","referenceId":"01a23118-4e33-762a-a7b5-e9360ae120af"},"related":{"kind":"gift","status":"completed","direction":"sent","amount":"60","currency":"USD","message":"go use it wisely","createdAt":"2026-12-01T10:13:26.126269+00:00","expiresAt":"2026-12-31T10:13:26.126269+00:00","resolvedAt":"2026-12-01T10:13:27.384932+00:00"}},"error":null,"correlationId":"01a23118dab77d7f8cf7deca0de5ff72"}
+<<< 200
+>>> GET same detail as unrelated user C (expect 404)
+{"success":false,"message":"The activity item was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a23118daf57abdbe74a86cb3b48762"}
+<<< 404

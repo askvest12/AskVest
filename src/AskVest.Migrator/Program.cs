@@ -7,6 +7,7 @@ using AskVest.Modules.Compliance.Persistence;
 using AskVest.Modules.Funding;
 using AskVest.Modules.Funding.Persistence;
 using AskVest.Modules.Insights.Persistence;
+using AskVest.Modules.Gifts.Persistence;
 using AskVest.Modules.Notifications.Persistence;
 using AskVest.Modules.Identity;
 using AskVest.Modules.Identity.Persistence;
@@ -80,6 +81,7 @@ try
             connectionString => new FundingDbContext(FundingDbContextOptions.Create(connectionString)),
             connectionString => new InsightsDbContext(InsightsDbContextOptions.Create(connectionString)),
             connectionString => new NotificationsDbContext(NotificationsDbContextOptions.Create(connectionString)),
+            connectionString => new GiftsDbContext(GiftsDbContextOptions.Create(connectionString)),
         ],
         cancellation.Token);
     if (logger.IsEnabled(LogLevel.Information))

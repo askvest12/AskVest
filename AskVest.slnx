@@ -14,6 +14,7 @@
     <Project Path="src/Modules/AskVest.Modules.Funding/AskVest.Modules.Funding.csproj" />
     <Project Path="src/Modules/AskVest.Modules.Insights/AskVest.Modules.Insights.csproj" />
     <Project Path="src/Modules/AskVest.Modules.Notifications/AskVest.Modules.Notifications.csproj" />
+    <Project Path="src/Modules/AskVest.Modules.Gifts/AskVest.Modules.Gifts.csproj" />
     <Project Path="src/AskVest.Api/AskVest.Api.csproj" />
     <Project Path="src/AskVest.Migrator/AskVest.Migrator.csproj" />
     <Project Path="src/AskVest.Platform/AskVest.Platform.csproj" />

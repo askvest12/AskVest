@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using AskVest.Modules.Catalog.Contracts;
 using AskVest.Modules.Funding.Contracts;
+using AskVest.Modules.Gifts.Contracts;
 using AskVest.Modules.Ledger.Contracts;
 using AskVest.Modules.Portfolio.Configuration;
 using AskVest.Modules.Portfolio.Contracts;
@@ -23,6 +24,7 @@ internal sealed class ActivityService(
     ILedger ledger,
     IPractice practice,
     IFundingActivity funding,
+    IGiftsActivity gifts,
     ICatalog catalog,
     IOptions<PortfolioOptions> options)
 {
@@ -32,7 +34,7 @@ internal sealed class ActivityService(
     private static readonly HashSet<string> AllowedTypes = new(StringComparer.Ordinal)
     {
         "deposit", "withdrawal", "conversion", "trade", "practice_credit",
-        "practice_reset", "dividend", "fee", "adjustment", "corporate_action", "other",
+        "practice_reset", "dividend", "fee", "adjustment", "corporate_action", "gift", "other",
     };
 
     private static readonly IReadOnlyDictionary<string, string> ReasonTypes =
@@ -75,6 +77,9 @@ internal sealed class ActivityService(
         LedgerReasonCodes.Hold,
         LedgerReasonCodes.Release,
         LedgerReasonCodes.Reversal,
+        LedgerReasonCodes.GiftHold,
+        LedgerReasonCodes.GiftClaim,
+        LedgerReasonCodes.GiftRelease,
     };
 
     private static readonly HashSet<string> RealOnlyExcluded = new(StringComparer.Ordinal)
@@ -92,6 +97,7 @@ internal sealed class ActivityService(
         Journal,
         Order,
         Funding,
+        Gift,
     }
 
     private sealed record Position(DateTimeOffset At, Guid Id);
@@ -200,6 +206,25 @@ internal sealed class ActivityService(
             }
         }
 
+        if (book == Book.Real && (typeFilter is null || typeFilter == "gift"))
+        {
+            var giftPosition = positions.GetValueOrDefault(SourceKind.Gift);
+            var giftRows = await gifts.ListActivityAsync(
+                userId,
+                giftPosition?.At,
+                giftPosition?.Id,
+                fetchLimit,
+                cancellationToken);
+            foreach (var item in giftRows)
+            {
+                candidates.Add(new Candidate(
+                    SourceKind.Gift,
+                    3,
+                    GiftItem(item),
+                    new Position(item.At, item.Id)));
+            }
+        }
+
         var ordered = candidates
             .OrderByDescending(candidate => candidate.Position.At)
             .ThenBy(candidate => candidate.Rank)
@@ -232,6 +257,7 @@ internal sealed class ActivityService(
             [SourceKind.Journal] = ordered.Where(c => c.Source == SourceKind.Journal).ToList(),
             [SourceKind.Order] = ordered.Where(c => c.Source == SourceKind.Order).ToList(),
             [SourceKind.Funding] = ordered.Where(c => c.Source == SourceKind.Funding).ToList(),
+            [SourceKind.Gift] = ordered.Where(c => c.Source == SourceKind.Gift).ToList(),
         };
         foreach (var (source, count) in perSource)
         {
@@ -272,6 +298,7 @@ internal sealed class ActivityService(
             "order" when book == Book.Practice => await OrderDetail(userId, id, cancellationToken),
             "deposit" or "deposit_intent" or "withdrawal" or "conversion" when book == Book.Real
                 => await FundingDetail(userId, kind, id, cancellationToken),
+            "gift" when book == Book.Real => await GiftDetail(userId, id, cancellationToken),
             _ => null,
         };
 
@@ -489,6 +516,59 @@ internal sealed class ActivityService(
             item.Id.ToString());
     }
 
+    private static ActivityItem GiftItem(GiftActivityItem item)
+        => new(
+            $"gift:{item.Id}",
+            "gift",
+            item.Status,
+            item.At,
+            TitleFor("gift", null),
+            item.Amount,
+            item.Currency,
+            item.InstrumentId,
+            null,
+            item.Direction,
+            item.Id.ToString());
+
+    private async Task<ActivityDetail?> GiftDetail(
+        Guid userId, Guid id, CancellationToken cancellationToken)
+    {
+        var detail = await gifts.GetActivityDetailAsync(userId, id, cancellationToken);
+        if (detail is null)
+        {
+            return null;
+        }
+
+        var symbols = await SymbolsFor(
+            detail.InstrumentId is null ? [] : [detail.InstrumentId], cancellationToken);
+        var item = new ActivityItem(
+            $"gift:{detail.Id}",
+            "gift",
+            detail.Status,
+            detail.At,
+            TitleFor("gift", detail.InstrumentId is null ? null : symbols.GetValueOrDefault(detail.InstrumentId)),
+            detail.Amount,
+            detail.Currency,
+            detail.InstrumentId,
+            detail.InstrumentId is null ? null : symbols.GetValueOrDefault(detail.InstrumentId),
+            detail.Direction,
+            detail.Id.ToString());
+
+        var related = JsonSerializer.SerializeToElement(new
+        {
+            kind = detail.Kind,
+            status = detail.Status,
+            direction = detail.Direction,
+            amount = Money(detail.Amount),
+            currency = detail.Currency,
+            message = detail.Message,
+            createdAt = detail.CreatedAt,
+            expiresAt = detail.ExpiresAt,
+            resolvedAt = detail.ResolvedAt,
+        });
+        return new ActivityDetail(item, related);
+    }
+
     private static string TypeForReason(string reasonCode) =>
         ReasonTypes.TryGetValue(reasonCode, out var type) ? type : "other";
 
@@ -511,6 +591,7 @@ internal sealed class ActivityService(
             "fee" => "Fee",
             "adjustment" => "Adjustment",
             "corporate_action" => "Corporate action",
+            "gift" => "Gift",
             _ => "Activity",
         };
     }
@@ -584,6 +665,7 @@ internal sealed class ActivityService(
                     "j" => SourceKind.Journal,
                     "o" => SourceKind.Order,
                     "f" => SourceKind.Funding,
+                    "g" => SourceKind.Gift,
                     _ => (SourceKind?)null,
                 };
                 if (source is null)
@@ -626,7 +708,8 @@ internal sealed class ActivityService(
             {
                 SourceKind.Journal => "j",
                 SourceKind.Order => "o",
-                _ => "f",
+                SourceKind.Funding => "f",
+                _ => "g",
             }] = $"{position.At.UtcTicks}|{position.Id}";
         }
 

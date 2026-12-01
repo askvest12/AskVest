@@ -25,6 +25,7 @@ public sealed class PortfolioModuleBoundaryTests
                 "AskVest.Modules.MarketData",
                 "AskVest.Modules.Funding",
                 "AskVest.Modules.Practice",
+                "AskVest.Modules.Gifts",
             ]);
         Portfolio.GetReferencedAssemblies()
             .Select(a => a.Name!)

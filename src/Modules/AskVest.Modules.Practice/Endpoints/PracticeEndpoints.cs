@@ -151,6 +151,9 @@ public static class PracticeEndpoints
                 unrealizedGainPercent = item.UnrealizedGainPercent is { } percent ? Money(percent) : null,
                 realizedGain = Money(item.RealizedGain),
                 sparkline = item.Sparkline.Select(point => Money(point)).ToList(),
+                tokenized = item.Tokenized,
+                issuerTermsLink = item.IssuerTermsLink,
+                disclosureLink = item.DisclosureLink,
             }),
         };
         return PracticeResults.Ok(data, "Practice positions loaded.", httpContext);

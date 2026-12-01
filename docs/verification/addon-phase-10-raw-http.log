@@ -1,0 +1,103 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a22fc14fa5712aaf78bf4636d5dc10"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p10-signup-1796097527
+>>> body: {"email":"consents-1796097527@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22fc14ffb7eafb2eb5046e16522e6"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p10-verify-1796097527
+>>> body: {"email":"consents-1796097527@smoke.test","code":"329184"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22fc1647c70b18a2b0db444265297"}
+
+>>> login ok, token acquired
+=== documents for a new user: all current versions unaccepted ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a22fc16db07211883df441ac5e958c"}
+
+=== consent abuse: stale version and unknown type -> 409 ===
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p10-badver-1796097527
+>>> body: {"documents":[{"type":"terms","version":"stale-9","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+<<< 409
+{"success":false,"message":"The consent request does not match the current documents.","data":null,"error":{"code":"compliance.consent_version_mismatch","details":null},"correlationId":"01a22fc16fae776f8a61fe16fed6cbd7"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p10-badissuer-1796097527
+>>> body: {"documents":[{"type":"issuer_terms:sample-issuer-north","version":"stale-9","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+<<< 409
+{"success":false,"message":"The consent request does not match the current documents.","data":null,"error":{"code":"compliance.consent_version_mismatch","details":null},"correlationId":"01a22fc17033730f8035bdec967d0d88"}
+
+=== accept every current document, then replay identically ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a22fc1708975148ee4d6c3cdaf7b24"}
+
+>>> accepting: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}, {"type": "issuer_terms:sample-issuer-north", "version": "dev-1", "sha256": "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p10-consents-1796097527
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}, {"type": "issuer_terms:sample-issuer-north", "version": "dev-1", "sha256": "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22fc171267991a5e0dc0bf349f465"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p10-consents-replay-1796097527
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}, {"type": "issuer_terms:sample-issuer-north", "version": "dev-1", "sha256": "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22fc172477cb78114f5cced6c3b45"}
+
+=== documents now all accepted ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":true},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":true},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":true},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":true},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":true},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":true}]},"error":null,"correlationId":"01a22fc172a6715dbcc7ed098d95f81c"}
+
+=== consent_records rows for this user ===
+>>> user id: 01a22fc1-5365-7dd8-bf64-ca8d3e6a5aac
+ai_processing|dev-1|t|t|t
+issuer_terms:sample-issuer-north|dev-1|t|t|t
+privacy|dev-1|t|t|t
+risk_disclosure|dev-1|t|t|t
+terms|dev-1|t|t|t
+token_disclosure|dev-1|t|t|t
+>>> consent_records count after replay: 6
+=== append-only: app role cannot UPDATE or DELETE consent_records ===
+>>> UPDATE as askvest_app (expect permission denied)
+ERROR:  permission denied for table consent_records
+>>> DELETE as askvest_app (expect permission denied)
+ERROR:  permission denied for table consent_records
+>>> consent_records count after tamper attempts: 6
+=== instrument detail exposes tokenized flag and issuer links ===
+>>> GET /api/v1/catalog/instruments/sample-nvda
+<<< 200
+{"success":true,"message":"Instrument loaded.","data":{"instrument":{"id":"sample-nvda","kind":"stock","name":"SampleNvda Corporation (fictional)","symbol":"SNVDA","isin":"US0000000001","listingExchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","shortDescription":"Fictional sample stock used only for catalog smoke tests.","logoLink":null},"disclosure":{"tokenized":true,"issuerTermsUrl":"https://issuer-north.example.com/legal/terms","disclosureUrl":"https://example.com/sample/disclosures/nvda"},"tokens":[{"id":"01a21399-304f-7ead-8372-6b45bfd7d325","chainId":"eip155:11155111","symbol":"SNVDA","status":"listed","ledgerAssetCode":"SMPNVDA1","caip19":"eip155:11155111/erc20:0xaaaAAAAAAaAaaaaAAAaaAAAAaAaaaaAaaAaaAA01","availability":{"buyable":false,"sellable":true,"buyBlockers":["country_unknown"],"sellBlockers":[]}},{"id":"01a21399-31d4-754e-babb-9bbc081d1dc7","chainId":"eip155:11155111","symbol":"SNVDA-D","status":"delisted","ledgerAssetCode":"SMPNVDA4","caip19":"eip155:11155111/erc20:0xAaAAaAaAAaaAAaAAaaAaAaAAaAAAAaaaaaAaAa04","availability":{"buyable":false,"sellable":true,"buyBlockers":["token_not_listed"],"sellBlockers":[]}},{"id":"01a21399-31c9-7c87-b1dd-abd0e2ce6d59","chainId":"eip155:11155111","symbol":"SNVDA-S","status":"suspended","ledgerAssetCode":"SMPNVDA3","caip19":"eip155:11155111/erc20:0xaaaaaAAAAAaaaAAAaAAaAAAAAaAAAAaaAaaaaa03","availability":{"buyable":false,"sellable":false,"buyBlockers":["token_not_listed"],"sellBlockers":["token_suspended"]}}]},"error":null,"correlationId":"01a22fc17dc4727a9482ac2eacf7779b"}
+
+>>> GET /api/v1/catalog/instruments/sample-aapl
+<<< 200
+{"success":true,"message":"Instrument loaded.","data":{"instrument":{"id":"sample-aapl","kind":"stock","name":"SampleApple Incorporated (fictional)","symbol":"SAPL","isin":"US0000000002","listingExchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","shortDescription":"Fictional sample stock used only for catalog smoke tests.","logoLink":null},"disclosure":{"tokenized":true,"issuerTermsUrl":"https://issuer-north.example.com/legal/terms","disclosureUrl":"https://example.com/sample/disclosures/apl"},"tokens":[{"id":"01a21399-31d5-76c1-aca5-27dcd86e6c3e","chainId":"eip155:11155111","symbol":"SAPL","status":"draft","ledgerAssetCode":"SMPSAPL1","caip19":"eip155:11155111/erc20:0xaaAaaAaaAaaAAaAAaAAAAAAAAAAaAaAaaaaaAa02","availability":{"buyable":false,"sellable":false,"buyBlockers":["token_not_listed"],"sellBlockers":["token_not_listed"]}},{"id":"01a21399-31d6-73ba-a854-66cfbc3d602d","chainId":"eip155:11155111","symbol":"SAPL-E","status":"listed","ledgerAssetCode":"SMPSAPL2","caip19":"eip155:11155111/erc20:0xaAaAaaaAAAAaaaaaAAaAaaAAAaAAAaAAAaAaaA05","availability":{"buyable":false,"sellable":true,"buyBlockers":["disclosure_review_expired","country_unknown"],"sellBlockers":[]}},{"id":"01a21399-31d7-7631-b57b-de753277647e","chainId":"eip155:17000","symbol":"SAPL-H","status":"listed","ledgerAssetCode":"SMPSAPL3","caip19":"eip155:17000/erc20:0xbbBBBbBBBbBbBBbbbbBBBbBbBbBbbBbbbBBBbb08","availability":{"buyable":false,"sellable":false,"buyBlockers":["chain_disabled","country_unknown"],"sellBlockers":["chain_disabled"]}}]},"error":null,"correlationId":"01a22fc17f527e44ae261d8aeed8a81b"}
+
+=== practice positions carry the same disclosure fields ===
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p10-country-1796097527
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a22fc17fc678b6ac8d7eb8d73b013b"}
+
+>>> POST /api/v1/practice/account  Idempotency-Key: p10-account-1796097527
+>>> body: {}
+<<< 200
+{"success":true,"message":"Practice account ready.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-12-01T03:59:04.2149910Z"},"error":null,"correlationId":"01a22fc1811e7af6b8e05bbfdcb4b144"}
+
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: p10-scenario-1796097527
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22fc184e07f679fea6614abc65622"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p10-buy-1796097527
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"50"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22fc1-864c-7c40-8f1c-bac567ca327c","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"50","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"0.629247","fillPrice":"79.46","cashAmount":"50.249967","fee":"0.25","realizedGain":null,"priceAsOf":"2026-12-01T03:59:01.3981040Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T03:59:01.8612329Z","filledAt":"2026-12-01T03:59:01.8612329Z","cancelledAt":null},"error":null,"correlationId":"01a22fc18579795f8376ae17a4a4cd32"}
+
+>>> GET /api/v1/practice/positions
+<<< 200
+{"success":true,"message":"Practice positions loaded.","data":{"cash":"9949.750033","items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","availableQuantity":"0.629247","heldQuantity":"0","price":"79.46","priceLabel":"live","marketValue":"50.00","averageCost":"79.857301","costBasis":"50.249967","unrealizedGain":"-0.25","unrealizedGainPercent":"-0.497513","realizedGain":"0","sparkline":["79.53","79.48","79.36","79.53","79.54","79.52","79.37","79.4","79.54","79.37","79.38","79.55","79.38","79.42","79.46","79.48","79.31","79.36","79.32","79.34","79.34","79.51","79.49","79.39","79.45","79.41","79.31","79.36","79.48","79.42","79.47","79.34","79.42","79.35","79.52","79.5","79.39","79.45","79.31","79.36"],"tokenized":true,"issuerTermsLink":"https://issuer-north.example.com/legal/terms","disclosureLink":"https://example.com/sample/disclosures/apl-e"}]},"error":null,"correlationId":"01a22fc1890e7d7d8a75a14adb6a217f"}
+
+=== done ===

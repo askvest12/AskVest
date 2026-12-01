@@ -14,7 +14,10 @@ internal sealed record PracticePositionItem(
     decimal? UnrealizedGain,
     decimal? UnrealizedGainPercent,
     decimal RealizedGain,
-    IReadOnlyList<decimal> Sparkline);
+    IReadOnlyList<decimal> Sparkline,
+    bool Tokenized,
+    string? IssuerTermsLink,
+    string? DisclosureLink);
 
 internal sealed record PracticePositions(
     decimal Cash,

@@ -480,6 +480,7 @@ internal sealed class PortfolioService(
             }
         }
 
+        var disclosures = await catalog.ListInstrumentDisclosuresAsync(instrumentIds, cancellationToken);
         var prices = (await marketData.GetLatestPricesAsync(instrumentIds, cancellationToken))
             .ToDictionary(price => price.InstrumentId, StringComparer.Ordinal);
         var balanceByAsset = balances.ToDictionary(
@@ -576,7 +577,12 @@ internal sealed class PortfolioService(
                 PortfolioRounding.RoundDisplay(realized, decimals),
                 PortfolioRounding.RoundDisplay(income, decimals),
                 flags,
-                tokens));
+                tokens,
+                disclosures.GetValueOrDefault(instrumentId)?.Tokenized ?? false,
+                disclosures.GetValueOrDefault(instrumentId) is { IssuerLegalDocumentLinks.Count: > 0 } disclosure
+                    ? disclosure.IssuerLegalDocumentLinks[0]
+                    : null,
+                disclosures.GetValueOrDefault(instrumentId)?.DisclosureDocumentLink));
         }
 
         var cashTotal = cashLines.Where(line => line.IncludedInTotal).Sum(line => line.Available + line.Held);

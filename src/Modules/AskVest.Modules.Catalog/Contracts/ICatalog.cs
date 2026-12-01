@@ -30,6 +30,16 @@ public interface ICatalog
 
     Task<IReadOnlySet<string>> ListTokenizedInstrumentIdsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Disclosure facts for a batch of instruments, keyed by instrument id.
+    /// Every requested id appears; non-tokenized instruments report
+    /// Tokenized false with null issuer fields. Used by holdings and
+    /// instrument surfaces that must show the tokenized notice.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, CatalogInstrumentDisclosure>> ListInstrumentDisclosuresAsync(
+        IReadOnlyCollection<string> instrumentIds,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CatalogToken>> ListListedTokensForChainAsync(string chainId, CancellationToken cancellationToken = default);
 
     Task<CatalogChain?> FindChainAsync(string chainId, CancellationToken cancellationToken = default);

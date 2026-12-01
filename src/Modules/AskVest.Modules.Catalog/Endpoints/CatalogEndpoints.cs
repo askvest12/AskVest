@@ -101,10 +101,24 @@ public static class CatalogEndpoints
             return NotFound(httpContext);
         }
 
+        var tokenized = detail.Tokens.Count > 0;
+        var issuerTermsUrl = detail.Issuers
+            .SelectMany(issuer => issuer.LegalDocumentLinks)
+            .FirstOrDefault();
+        var disclosureUrl = detail.Tokens
+            .Select(item => item.Token.DisclosureDocumentLink)
+            .FirstOrDefault(link => !string.IsNullOrWhiteSpace(link));
+
         return CatalogResults.Ok(
             new
             {
                 instrument = InstrumentSummary(detail.Instrument),
+                disclosure = new
+                {
+                    tokenized,
+                    issuerTermsUrl,
+                    disclosureUrl,
+                },
                 tokens = detail.Tokens.Select(item => new
                 {
                     id = item.Token.Id,

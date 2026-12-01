@@ -87,7 +87,13 @@ internal sealed class CatalogReadService(
             items.Add(new TokenListItem(token, tokenAvailability));
         }
 
-        return new InstrumentDetail(instrument, items);
+        var issuerIds = tokens.Select(token => token.IssuerId).Distinct(StringComparer.Ordinal).ToList();
+        var issuers = await db.Issuers.AsNoTracking()
+            .Where(i => issuerIds.Contains(i.Id))
+            .OrderBy(i => i.Id)
+            .ToListAsync(cancellationToken);
+
+        return new InstrumentDetail(instrument, items, issuers);
     }
 
     public async Task<TokenDetail?> GetTokenDetailAsync(

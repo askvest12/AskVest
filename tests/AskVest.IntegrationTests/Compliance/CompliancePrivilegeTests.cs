@@ -35,6 +35,33 @@ public sealed class CompliancePrivilegeTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task AppRole_CanInsertButNotUpdateOrDeleteConsentRecords()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userId = Guid.CreateVersion7();
+        await Database.ExecuteAsync(
+            fixture.AppConnectionString,
+            $"""
+            INSERT INTO compliance.consent_records
+                (id, user_id, document_type, version, content_hash, accepted_at)
+            VALUES (gen_random_uuid(), '{userId}', 'terms', 'v1', 'hash', now())
+            """,
+            ct);
+
+        var update = await Should.ThrowAsync<PostgresException>(() => Database.ExecuteAsync(
+            fixture.AppConnectionString,
+            "UPDATE compliance.consent_records SET user_agent = 'x'",
+            ct));
+        update.SqlState.ShouldBe("42501");
+
+        var delete = await Should.ThrowAsync<PostgresException>(() => Database.ExecuteAsync(
+            fixture.AppConnectionString,
+            "DELETE FROM compliance.consent_records",
+            ct));
+        delete.SqlState.ShouldBe("42501");
+    }
+
+    [Fact]
     public async Task AppRole_CannotAlterComplianceSchema()
     {
         var ct = TestContext.Current.CancellationToken;

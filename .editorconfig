@@ -210,6 +210,10 @@ dotnet_diagnostic.CA1031.severity = none
 [src/Modules/AskVest.Modules.Trading/Services/TradingProgressJob.cs]
 dotnet_diagnostic.CA1031.severity = none
 
+# The trading reconciliation job must survive any gateway or database failure and retry next cycle.
+[src/Modules/AskVest.Modules.Trading/Services/TradingReconciliationJob.cs]
+dotnet_diagnostic.CA1031.severity = none
+
 # The deposit job must survive any provider or database failure and retry next cycle.
 [src/Modules/AskVest.Modules.Wallets/Services/DepositJob.cs]
 dotnet_diagnostic.CA1031.severity = none

@@ -16,6 +16,10 @@ public class TradingDbContext(DbContextOptions<TradingDbContext> options) : DbCo
 
     public DbSet<TradingEvent> Events => Set<TradingEvent>();
 
+    public DbSet<TradingSwitch> Switches => Set<TradingSwitch>();
+
+    public DbSet<TradingReconciliationFinding> ReconciliationFindings => Set<TradingReconciliationFinding>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -118,6 +122,34 @@ public class TradingDbContext(DbContextOptions<TradingDbContext> options) : DbCo
             entity.ToTable(table => table.HasCheckConstraint(
                 "ck_trading_events_type",
                 "event_type IN ('order_placed', 'order_submitted', 'order_executed', 'order_failed', 'order_cancelled', 'order_needs_reconciliation', 'order_reconciliation_resolved')"));
+        });
+
+        modelBuilder.Entity<TradingSwitch>(entity =>
+        {
+            entity.ToTable("trading_switches");
+            entity.HasKey(tradingSwitch => tradingSwitch.Id);
+            entity.Property(tradingSwitch => tradingSwitch.InstrumentId).HasMaxLength(64);
+            entity.Property(tradingSwitch => tradingSwitch.Reason).HasMaxLength(256).IsRequired();
+            entity.Property(tradingSwitch => tradingSwitch.EngagedAt).IsRequired();
+            entity.Property(tradingSwitch => tradingSwitch.CreatedAt).IsRequired();
+            entity.Property(tradingSwitch => tradingSwitch.UpdatedAt).IsRequired();
+            entity.HasIndex(tradingSwitch => new { tradingSwitch.InstrumentId, tradingSwitch.ReleasedAt });
+        });
+
+        modelBuilder.Entity<TradingReconciliationFinding>(entity =>
+        {
+            entity.ToTable("reconciliation_findings");
+            entity.HasKey(finding => finding.Id);
+            entity.Property(finding => finding.Kind).HasMaxLength(16).IsRequired();
+            entity.Property(finding => finding.AssetCode).HasMaxLength(32).IsRequired();
+            entity.Property(finding => finding.GatewayAmount).HasColumnType("numeric(28,18)").IsRequired();
+            entity.Property(finding => finding.LocalAmount).HasColumnType("numeric(28,18)").IsRequired();
+            entity.Property(finding => finding.Delta).HasColumnType("numeric(28,18)").IsRequired();
+            entity.Property(finding => finding.CreatedAt).IsRequired();
+            entity.HasIndex(finding => new { finding.CreatedAt, finding.Id });
+            entity.ToTable(table => table.HasCheckConstraint(
+                "ck_reconciliation_findings_kind",
+                "kind IN ('position', 'cash')"));
         });
     }
 }

@@ -27,6 +27,7 @@ internal sealed class OrderService(
     TradingDbContext db,
     ICatalog catalog,
     IComplianceEligibility eligibility,
+    IConsentGuard consentGuard,
     IStepUpAuthorizer stepUp,
     ILedger ledger,
     IOptions<TradingOptions> options,
@@ -34,6 +35,7 @@ internal sealed class OrderService(
     ITransactionScope scope,
     IOutbox outbox,
     TradingEventWriter events,
+    TradingOperatorService switches,
     ILogger<OrderService> logger)
 {
     public const string SubmitMessageType = "TradingOrderSubmit";
@@ -118,6 +120,14 @@ internal sealed class OrderService(
                 return Result.Failure<TradingOrder>(TradingResults.NotAvailable("token_not_tradable"));
             }
 
+            var halted = await switches.EngagedReasonAsync(token.InstrumentId, cancellationToken);
+            if (halted is not null)
+            {
+                await RollbackAsync(ownsScope, cancellationToken);
+                return Result.Failure<TradingOrder>(TradingResults.NotAvailable(
+                    halted == "global" ? "trading_disabled" : "instrument_disabled"));
+            }
+
             var settings = options.Value;
             var switchOff = quote.Side == OrderSide.Buy ? !settings.BuyEnabled : !settings.SellEnabled;
             if (switchOff)
@@ -139,6 +149,23 @@ internal sealed class OrderService(
                         ErrorCodes.AuthForbidden,
                         "Real trading is not available for this account.",
                         ErrorType.Forbidden));
+                }
+
+                var disclosures = await catalog.ListInstrumentDisclosuresAsync(
+                    [token.InstrumentId], cancellationToken);
+                var disclosure = disclosures.GetValueOrDefault(token.InstrumentId);
+                if (disclosure?.Tokenized == true)
+                {
+                    var issuerId = disclosure.IssuerId ?? token.IssuerId;
+                    var consents = await consentGuard.EnsureAcceptedAsync(
+                        userId,
+                        ["token_disclosure", $"issuer_terms:{issuerId}"],
+                        cancellationToken);
+                    if (consents.IsFailure)
+                    {
+                        await RollbackAsync(ownsScope, cancellationToken);
+                        return Result.Failure<TradingOrder>(consents.Error!);
+                    }
                 }
             }
 

@@ -6,6 +6,8 @@ using AskVest.IntegrationTests.Identity;
 using AskVest.IntegrationTests.Infrastructure;
 using AskVest.Modules.Catalog.Import.Data;
 using AskVest.Modules.Compliance.Providers;
+using AskVest.Modules.Trading.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -18,10 +20,13 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
     private const string Password = ComplianceTestUsers.GoodPassword;
     private const string Pin = "246810";
     private const string GatewayKey = "gw-trading-test";
+    private static readonly (string Type, string Version, string Sha256) IssuerTermsDocument =
+        ("issuer_terms:issuer-trading", "v1", ComplianceTestUsers.TermsHash);
 
     private AuthApiFactory _factory = null!;
     private string _assetCode = null!;
     private Guid _tokenId;
+    private string _instrumentId = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -44,6 +49,11 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
         settings["Trading:SubmittedTimeoutSeconds"] = "60";
         settings[$"Trading:Gateway:Routes:{GatewayKey}:Provider"] = "fake";
         settings[$"Trading:Gateway:Routes:{GatewayKey}:SettlementAsset"] = "USD";
+        settings["Compliance:Documents:10:Type"] = "issuer_terms:issuer-trading";
+        settings["Compliance:Documents:10:Version"] = "v1";
+        settings["Compliance:Documents:10:Url"] = "https://askvest.example/issuer-terms";
+        settings["Compliance:Documents:10:Sha256"] = ComplianceTestUsers.TermsHash;
+        settings["Compliance:Documents:10:RequiredFor"] = "purchase";
         _factory = ComplianceTestUsers.CreateFactory(fixture, settings);
         _factory.CreateClient();
 
@@ -71,12 +81,16 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
             TestContext.Current.CancellationToken);
         imported.IsSuccess.ShouldBeTrue(imported.Error?.Message);
         _tokenId = await TokenIdAsync(_assetCode);
+        _instrumentId = await InstrumentIdAsync();
         await Task.CompletedTask;
     }
 
     public async ValueTask DisposeAsync() => await _factory.DisposeAsync();
 
     private HttpClient Client() => _factory.CreateClient();
+
+    private AsyncServiceScope OperatorScope()
+        => _factory.Services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
 
     private async Task<Guid> TokenIdAsync(string assetCode)
     {
@@ -90,10 +104,25 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
         return (Guid)value!;
     }
 
-    private async Task<string> RealReadyUserAsync(HttpClient client)
+    private async Task<string> InstrumentIdAsync()
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(fixture.OwnerConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new Npgsql.NpgsqlCommand(
+            "SELECT i.id FROM catalog.instruments AS i JOIN catalog.tokens AS t ON t.instrument_id = i.id WHERE t.ledger_asset_code = @code", connection);
+        command.Parameters.AddWithValue("code", _assetCode);
+        var value = await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+        value.ShouldNotBeNull($"no catalog instrument for '{_assetCode}'");
+        return (string)value!;
+    }
+
+    private async Task<string> RealReadyUserAsync(HttpClient client, bool issuerTerms = true)
     {
         var token = await ComplianceTestUsers.CreateVerifiedUserAsync(_factory);
-        await ComplianceTestUsers.AcceptDocumentsAsync(client, token, ComplianceTestUsers.AllDocuments);
+        var documents = issuerTerms
+            ? (IReadOnlyList<(string Type, string Version, string Sha256)>)[.. ComplianceTestUsers.AllDocuments, IssuerTermsDocument]
+            : ComplianceTestUsers.AllDocuments;
+        await ComplianceTestUsers.AcceptDocumentsAsync(client, token, [.. documents]);
         await ComplianceTestUsers.SetCountryAsync(client, token, "NG");
 
         using var start = await client.SendAsync(
@@ -383,5 +412,75 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
             ComplianceTestUsers.Post("/api/v1/real/quotes", new { tokenId = _tokenId, side = "buy", amount = "6" }),
             HttpStatusCode.Unauthorized);
         unauthenticated.GetProperty("success").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Kill_Switch_Refuses_New_Quotes_While_Reads_Still_Work()
+    {
+        var client = Client();
+        var token = await FundedUserAsync(client, "50");
+        await using var scope = OperatorScope();
+        var switches = scope.ServiceProvider.GetRequiredService<ITradingOperator>();
+
+        (await switches.EngageKillSwitchAsync(null, "incident-drill", TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        try
+        {
+            var refused = await SendAsync(client, ComplianceTestUsers.Post(
+                "/api/v1/real/quotes", new { tokenId = _tokenId, side = "buy", amount = "6" }).Auth(token));
+            refused.GetProperty("success").GetBoolean().ShouldBeFalse();
+            ComplianceTestUsers.ErrorCode(refused).ShouldBe("trading.not_available");
+
+            var balances = await BalancesAsync(client, token);
+            balances.GetArrayLength().ShouldBeGreaterThan(0);
+        }
+        finally
+        {
+            (await switches.ReleaseKillSwitchAsync(null, TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        }
+
+        var quote = await QuoteAsync(client, token, "buy", amount: "6");
+        quote.GetProperty("state").GetString().ShouldBe("open");
+    }
+
+    [Fact]
+    public async Task Instrument_Kill_Switch_Only_Halts_That_Instrument()
+    {
+        var client = Client();
+        var token = await FundedUserAsync(client, "50");
+        await using var scope = OperatorScope();
+        var switches = scope.ServiceProvider.GetRequiredService<ITradingOperator>();
+
+        (await switches.EngageKillSwitchAsync(_instrumentId, "issuer-pause", TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        try
+        {
+            var refused = await SendAsync(client, ComplianceTestUsers.Post(
+                "/api/v1/real/quotes", new { tokenId = _tokenId, side = "buy", amount = "6" }).Auth(token));
+            refused.GetProperty("success").GetBoolean().ShouldBeFalse();
+            ComplianceTestUsers.ErrorCode(refused).ShouldBe("trading.not_available");
+        }
+        finally
+        {
+            (await switches.ReleaseKillSwitchAsync(_instrumentId, TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task Tokenized_Buy_Requires_Issuer_Terms_Consent()
+    {
+        var client = Client();
+        var token = await RealReadyUserAsync(client, issuerTerms: false);
+        await DataAsync(client,
+            ComplianceTestUsers.Post("/api/v1/real/diagnostics/ledger-post",
+                new { kind = "credit", asset = "USD", amount = "50" }).Auth(token),
+            HttpStatusCode.OK);
+
+        var quote = await QuoteAsync(client, token, "buy", amount: "6");
+        var grant = (await StepUpAsync(client, token, quote.GetProperty("termsHash").GetString()!))
+            .GetProperty("grantToken").GetString()!;
+        var refused = await SendAsync(client, ComplianceTestUsers.Post(
+            "/api/v1/real/orders",
+            new { quoteId = quote.GetProperty("id").GetGuid(), stepUpToken = grant }).Auth(token));
+        refused.GetProperty("success").GetBoolean().ShouldBeFalse();
+        ComplianceTestUsers.ErrorCode(refused).ShouldBe("compliance.not_eligible");
     }
 }

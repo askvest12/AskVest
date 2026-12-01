@@ -126,6 +126,11 @@ The interface surface:
 
 The gateway declares the settlement asset and the tokens it supports; the route configuration maps a gateway key to a provider and a settlement asset (default `USD`).
 
+Two operator surfaces sit beside the gateway (Phase 12):
+
+- **Positions snapshot**: `GetPositionsSnapshotAsync` returns the gateway's aggregate token quantities and settlement-cash balances. `TradingReconciliationJob` compares it against executed-order deltas and ledger asset totals on an interval (`Trading:ReconciliationIntervalMinutes`), recording mismatches in `trading.reconciliation_findings` without auto-correcting. Identical findings deduplicate for 24 hours.
+- **Kill switch**: `trading.trading_switches` rows engage a global halt (null instrument id) or a per-instrument halt at runtime, no deployment needed. `QuoteService` and `OrderService` refuse new quotes and orders while a matching switch is engaged (`trading_disabled` or `instrument_disabled`); reads are unaffected. Flips go through `ITradingOperator`, which is not reachable over HTTP.
+
 Rules every adapter must satisfy:
 
 1. Submission is idempotent by our order id; a repeated submission cannot create two orders.

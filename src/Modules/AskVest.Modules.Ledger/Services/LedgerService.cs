@@ -208,6 +208,152 @@ internal sealed class LedgerService(
         return new PageResult<LedgerMovement>(page, nextCursor, hasMore, limit);
     }
 
+    public async Task<IReadOnlyList<LedgerActivityItem>> GetActivityJournalsAsync(
+        Guid userId,
+        Book book,
+        IReadOnlySet<string>? reasonInclude,
+        IReadOnlySet<string> excludeReasons,
+        IReadOnlySet<string> cashAssets,
+        DateTimeOffset? before,
+        Guid? beforeId,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var connection = db.Database.GetDbConnection();
+        var closeConnection = connection.State != ConnectionState.Open;
+        if (closeConnection)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        var hasPosition = before is not null && beforeId is not null;
+        var hasInclude = reasonInclude is not null;
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT j.id, j.posted_at, j.reason_code, j.reference_type, j.reference_id,
+                   agg.amount, agg.currency, agg.cash_rows
+            FROM ledger.journals j
+            JOIN LATERAL (
+                SELECT SUM(e.amount) FILTER (WHERE e.asset_code = ANY(@cashAssets)) AS amount,
+                       CASE WHEN COUNT(DISTINCT e.asset_code) FILTER (WHERE e.asset_code = ANY(@cashAssets)) = 1
+                            THEN MIN(e.asset_code) FILTER (WHERE e.asset_code = ANY(@cashAssets))
+                            ELSE 'USD' END AS currency,
+                       COUNT(*) FILTER (WHERE e.asset_code = ANY(@cashAssets)) AS cash_rows
+                FROM ledger.journal_entries e
+                JOIN ledger.accounts a ON a.id = e.account_id AND a.book = e.book
+                WHERE e.journal_id = j.id
+                  AND a.owner_type = 'user' AND a.owner_id = @userId
+            ) agg ON TRUE
+            WHERE j.book = @book
+              AND EXISTS (
+                  SELECT 1 FROM ledger.journal_entries e2
+                  JOIN ledger.accounts a2 ON a2.id = e2.account_id AND a2.book = e2.book
+                  WHERE e2.journal_id = j.id
+                    AND a2.owner_type = 'user' AND a2.owner_id = @userId)
+              AND (@hasPosition = FALSE
+                   OR j.posted_at < @before
+                   OR (j.posted_at = @before AND j.id < @beforeId::uuid))
+              AND (@hasInclude = FALSE OR j.reason_code = ANY(@reasonInclude))
+              AND (@hasInclude = TRUE OR NOT (j.reason_code = ANY(@excludeReasons)))
+            ORDER BY j.posted_at DESC, j.id DESC
+            LIMIT @limit
+            """;
+        AddParameter(command, "userId", userId);
+        AddParameter(command, "book", LedgerText.ToDb(book));
+        AddParameter(command, "hasPosition", hasPosition);
+        AddParameter(command, "before", hasPosition ? before!.Value.UtcDateTime : (object)DBNull.Value);
+        AddParameter(command, "beforeId", hasPosition ? beforeId!.Value : (object)DBNull.Value);
+        AddParameter(command, "hasInclude", hasInclude);
+        AddParameter(command, "reasonInclude", reasonInclude?.ToArray() ?? []);
+        AddParameter(command, "excludeReasons", excludeReasons.ToArray());
+        AddParameter(command, "cashAssets", cashAssets.ToArray());
+        AddParameter(command, "limit", limit);
+
+        var items = new List<LedgerActivityItem>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var postedValue = await reader.GetFieldValueAsync<object>(1, cancellationToken);
+            var referenceValue = await reader.IsDBNullAsync(4, cancellationToken)
+                ? (Guid?)null
+                : await reader.GetFieldValueAsync<Guid>(4, cancellationToken);
+            var hasCash = await reader.GetFieldValueAsync<long>(7, cancellationToken) > 0;
+            items.Add(new LedgerActivityItem(
+                await reader.GetFieldValueAsync<Guid>(0, cancellationToken),
+                postedValue is DateTime posted
+                    ? new DateTimeOffset(DateTime.SpecifyKind(posted, DateTimeKind.Utc))
+                    : (DateTimeOffset)postedValue,
+                await reader.GetFieldValueAsync<string>(2, cancellationToken),
+                await reader.GetFieldValueAsync<string>(3, cancellationToken),
+                referenceValue,
+                hasCash ? await reader.GetFieldValueAsync<decimal>(5, cancellationToken) : null,
+                hasCash ? await reader.GetFieldValueAsync<string>(6, cancellationToken) : null));
+        }
+
+        await reader.DisposeAsync();
+        if (closeConnection)
+        {
+            await connection.CloseAsync();
+        }
+
+        return items;
+    }
+
+    public async Task<IReadOnlyList<LedgerMovement>?> GetJournalMovementsAsync(
+        Guid userId,
+        Book book,
+        Guid journalId,
+        CancellationToken cancellationToken = default)
+    {
+        var connection = db.Database.GetDbConnection();
+        var closeConnection = connection.State != ConnectionState.Open;
+        if (closeConnection)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT j.id, j.posted_at, j.reason_code, j.reference_type, j.reference_id,
+                   e.asset_code, SUM(e.amount) AS net
+            FROM ledger.journal_entries e
+            JOIN ledger.journals j ON j.id = e.journal_id AND j.book = e.book
+            JOIN ledger.accounts a ON a.id = e.account_id AND a.book = e.book
+            WHERE a.owner_type = 'user' AND a.owner_id = @userId AND e.book = @book
+              AND j.id = @journalId
+            GROUP BY j.id, j.posted_at, j.reason_code, j.reference_type, j.reference_id, e.asset_code
+            ORDER BY e.asset_code ASC
+            """;
+        AddParameter(command, "userId", userId);
+        AddParameter(command, "book", LedgerText.ToDb(book));
+        AddParameter(command, "journalId", journalId);
+
+        var rows = new List<LedgerMovement>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var postedValue = await reader.GetFieldValueAsync<object>(1, cancellationToken);
+            rows.Add(new LedgerMovement(
+                await reader.GetFieldValueAsync<Guid>(0, cancellationToken),
+                postedValue is DateTime posted
+                    ? new DateTimeOffset(DateTime.SpecifyKind(posted, DateTimeKind.Utc))
+                    : (DateTimeOffset)postedValue,
+                await reader.GetFieldValueAsync<string>(2, cancellationToken),
+                await reader.GetFieldValueAsync<string>(3, cancellationToken),
+                await reader.IsDBNullAsync(4, cancellationToken) ? null : await reader.GetFieldValueAsync<Guid>(4, cancellationToken),
+                await reader.GetFieldValueAsync<string>(5, cancellationToken),
+                await reader.GetFieldValueAsync<decimal>(6, cancellationToken)));
+        }
+
+        await reader.DisposeAsync();
+        if (closeConnection)
+        {
+            await connection.CloseAsync();
+        }
+
+        return rows.Count == 0 ? null : rows;
+    }
+
     public async Task<AssetKind?> GetAssetKindAsync(
         string assetCode,
         CancellationToken cancellationToken = default)

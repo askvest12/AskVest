@@ -23,6 +23,7 @@ public sealed class PortfolioModuleBoundaryTests
                 "AskVest.Modules.Ledger",
                 "AskVest.Modules.Catalog",
                 "AskVest.Modules.MarketData",
+                "AskVest.Modules.Funding",
                 "AskVest.Modules.Practice",
             ]);
         Portfolio.GetReferencedAssemblies()
@@ -63,6 +64,7 @@ public sealed class PortfolioModuleBoundaryTests
     [InlineData("AskVest.Modules.Ledger.")]
     [InlineData("AskVest.Modules.Catalog.")]
     [InlineData("AskVest.Modules.MarketData.")]
+    [InlineData("AskVest.Modules.Funding.")]
     [InlineData("AskVest.Modules.Practice.")]
     [InlineData("AskVest.Modules.Compliance.")]
     public void Portfolio_Uses_Other_Modules_Only_Through_Contracts(string marker)

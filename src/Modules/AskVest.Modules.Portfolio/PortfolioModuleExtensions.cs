@@ -23,6 +23,7 @@ public static class PortfolioModuleExtensions
         services.AddScoped<Services.PortfolioSnapshotService>();
         services.AddScoped<Services.PortfolioSummaryService>();
         services.AddScoped<Services.PortfolioPerformanceService>();
+        services.AddScoped<Services.ActivityService>();
         services.AddSingleton<Services.PortfolioSnapshotJob>();
         services.AddHostedService(provider => provider.GetRequiredService<Services.PortfolioSnapshotJob>());
         services.AddScoped<Services.WatchlistDirectory>();

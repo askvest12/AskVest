@@ -23,6 +23,34 @@ public interface ILedger
     Task<LedgerAssetInfo?> GetAssetInfoAsync(string assetCode, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Journal-level activity rows for the feed: one row per journal the user
+    /// participated in, newest first, keyset-paged on (postedAt, journalId).
+    /// When reasonInclude is non-null only those reason codes appear; otherwise
+    /// excludeReasons is applied. Cash-equivalent asset codes decide which
+    /// journal lines contribute to the reported amount.
+    /// </summary>
+    Task<IReadOnlyList<LedgerActivityItem>> GetActivityJournalsAsync(
+        Guid userId,
+        Book book,
+        IReadOnlySet<string>? reasonInclude,
+        IReadOnlySet<string> excludeReasons,
+        IReadOnlySet<string> cashAssets,
+        DateTimeOffset? before,
+        Guid? beforeId,
+        int limit,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The user's net movement rows for one journal, for activity detail.
+    /// Returns null when the journal does not exist or belongs to someone else.
+    /// </summary>
+    Task<IReadOnlyList<LedgerMovement>?> GetJournalMovementsAsync(
+        Guid userId,
+        Book book,
+        Guid journalId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// User ids with any journal activity in the book, used by scheduled
     /// per-user jobs such as portfolio snapshots.
     /// </summary>

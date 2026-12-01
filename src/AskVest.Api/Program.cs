@@ -79,6 +79,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Timeouts.RequestTimeoutOpti
 });
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AskVest.Api.Metrics.RequestMetrics>();
 
 builder.Services.AddOptions<IdempotencyOptions>()
     .Bind(builder.Configuration.GetSection(IdempotencyOptions.SectionName))
@@ -145,6 +146,7 @@ if (cors.AllowedOrigins.Length > 0)
         .AllowAnyMethod());
 }
 app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseMetricsCounting();
 app.UseMiddleware<DuplicatePropertyCheckMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<AskVest.Modules.Identity.Middleware.PendingDeletionGateMiddleware>();
@@ -152,6 +154,7 @@ app.UseMiddleware<IdempotencyMiddleware>();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
+app.MapMetricsEndpoints();
 app.MapDiagnosticsEndpoints(diagnostics.EnableProbes);
 
 var api = app.MapGroup("/api/v1").RequireAuthorization().AddEndpointFilter<ValidationEndpointFilter>();

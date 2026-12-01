@@ -7,6 +7,10 @@ using AskVest.IntegrationTests.Infrastructure;
 using AskVest.Modules.Catalog.Import.Data;
 using AskVest.Modules.Compliance.Providers;
 using AskVest.Modules.Trading.Contracts;
+using AskVest.Modules.Trading.Persistence;
+using AskVest.Modules.Trading.Persistence.Entities;
+using AskVest.Modules.Trading.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
@@ -483,4 +487,47 @@ public sealed class TradingApiTests(PostgresFixture fixture) : IAsyncLifetime
         refused.GetProperty("success").GetBoolean().ShouldBeFalse();
         ComplianceTestUsers.ErrorCode(refused).ShouldBe("compliance.not_eligible");
     }
+
+    [Fact]
+    public async Task Findings_Retention_Keeps_Newest_Per_Asset_And_Deletes_The_Rest()
+    {
+        await using var scope = OperatorScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<TradingDbContext>();
+        var service = services.GetRequiredService<TradingReconciliationService>();
+        var time = services.GetRequiredService<TimeProvider>();
+
+        var old = time.GetUtcNow().AddDays(-40);
+        var asset = $"RET{Guid.CreateVersion7():N}"[..12];
+        db.ReconciliationFindings.AddRange(
+            Finding("cash", asset, old.AddDays(-1)),
+            Finding("cash", asset, old),
+            Finding("position", asset, old),
+            Finding("cash", $"NEW{Guid.CreateVersion7():N}"[..12], time.GetUtcNow().AddDays(-1)));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var deleted = await service.RunRetentionAsync(TestContext.Current.CancellationToken);
+
+        deleted.ShouldBe(1);
+        var remaining = await db.ReconciliationFindings
+            .Where(finding => finding.AssetCode == asset || finding.AssetCode.StartsWith("NEW"))
+            .Select(finding => new { finding.Kind, finding.CreatedAt })
+            .ToListAsync(TestContext.Current.CancellationToken);
+        remaining.Count.ShouldBe(3);
+        remaining.Count(row => row.Kind == "cash").ShouldBe(2);
+        remaining.Count(row => row.Kind == "position").ShouldBe(1);
+    }
+
+    private static TradingReconciliationFinding Finding(
+        string kind, string assetCode, DateTimeOffset createdAt)
+        => new()
+        {
+            Id = Guid.CreateVersion7(),
+            Kind = kind,
+            AssetCode = assetCode,
+            GatewayAmount = 1m,
+            LocalAmount = 2m,
+            Delta = -1m,
+            CreatedAt = createdAt,
+        };
 }

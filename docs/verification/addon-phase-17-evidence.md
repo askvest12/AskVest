@@ -51,14 +51,43 @@ finding row every minute (279 rows accumulated in ~40 minutes of smoke
 runtime). Fixed by keying the dedupe set on a decimal tuple (numeric
 equality ignores scale). Trading suite re-run: 18/18 pass.
 
+## Follow-up hardening (same phase, second pass)
+
+- **Findings retention**: `Trading:FindingsRetentionDays` (default 30) added;
+  the reconciliation job sweeps once per ~20h under the same advisory lock,
+  deleting findings older than the window except the newest per (kind, asset)
+  so the current mismatch state stays visible. Covered by
+  `Findings_Retention_Keeps_Newest_Per_Asset_And_Deletes_The_Rest`.
+- **`GET /metrics`**: Prometheus text exposition, anonymous, aggregate-only.
+  Exposes uptime, per-route request counters, trading reconciliation findings
+  (24h) and active kill switches via `ITradingOperator`. Best-effort: module
+  gauges are skipped if the module is down. Added to the anonymous allow-list.
+  Verified live on the smoke stack.
+- **`docs/alerting.md`**: metric contract plus suggested Prometheus alert
+  rules (API down, readiness, 5xx rate, reconciliation findings, kill switch,
+  stale scrape) and log-based alerts until a log pipeline exists.
+- **`scripts/load-probe.sh`**: concurrency probe reporting status counts and
+  p50/p95/max latency. Smoke run: 100 requests x20 concurrency on
+  `/health/ready`, catalog (401s), `/metrics` — all correct, p95 < 100ms.
+- **CI**: kept `workflow_dispatch`-only per user decision (GitHub Actions
+  minutes exhausted); `ci.yml` carries a comment showing the exact
+  `push`/`pull_request` trigger block to restore when billing allows.
+- **Provider chaos**: scenario toggles already exist for every fake provider
+  (trading gateway, funding, FX, market data, wallets custody/screening,
+  assistant) via `POST /api/v1/diagnostics/*`; covered by module tests.
+
 ## Honest gaps
 
-- No metrics/alerting pipeline (Prometheus, Sentry, paging). Logs and DB
-  findings are the only signals; `docs/ops-runbook.md` documents what to watch.
-- No automated load test at peak-beyond volume; spot checks only.
-- Chaos coverage is a Postgres restart; provider outage and mid-request app
-  kill were not exercised this phase (provider adapters are fakes in smoke).
-- `trading.reconciliation_findings` retains one row per distinct mismatch per
-  24h; there is no retention job for findings yet.
-- CI runs on `workflow_dispatch` only; not wired to push/PR triggers (repo has
-  no remote push path verified this session — push to origin failed on DNS).
+- `/metrics` is in-process only: counters reset on restart and there is one
+  series per API instance (fine at one instance; needs aggregation if scaled).
+  Business gauges exist only for trading; other modules would need contracts.
+- No metrics retention, dashboards or paging integration — the endpoint and
+  `docs/alerting.md` rules are the contract a scraper consumes.
+- Load probe is smoke-level; real capacity numbers need k6/locust on staging.
+- Chaos coverage: Postgres restart verified live; provider-outage scenarios
+  are probe-driven and test-covered but were not re-run end-to-end this pass.
+- `trading.reconciliation_findings` keeps the newest row per (kind, asset)
+  forever by design; resolved mismatches leave their last row visible.
+- CI runs on `workflow_dispatch` only until GitHub Actions billing is fixed.
+- T-bills remain a catalog kind only; the ProsperaVest comparison and the
+  product decisions it raises are recorded in `docs/backlog.md`.

@@ -1,10 +1,12 @@
 using AskVest.Modules.Catalog.Contracts;
 using AskVest.Modules.Ledger.Contracts;
+using AskVest.Modules.Trading.Configuration;
 using AskVest.Modules.Trading.Gateway;
 using AskVest.Modules.Trading.Persistence;
 using AskVest.Modules.Trading.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AskVest.Modules.Trading.Services;
 
@@ -20,6 +22,7 @@ internal sealed class TradingReconciliationService(
     GatewayRegistry gateways,
     ICatalog catalog,
     ILedger ledger,
+    IOptions<TradingOptions> options,
     TimeProvider timeProvider,
     ILogger<TradingReconciliationService> logger)
 {
@@ -154,6 +157,27 @@ internal sealed class TradingReconciliationService(
             logger.LogWarning(
                 "Trading reconciliation recorded {Count} discrepancies.", findings.Count);
         }
+    }
+
+    /// <summary>
+    /// Deletes findings older than the retention window except the newest
+    /// per (kind, asset), so the current mismatch state stays visible.
+    /// </summary>
+    public async Task<int> RunRetentionAsync(CancellationToken cancellationToken)
+    {
+        var cutoff = timeProvider.GetUtcNow()
+            .AddDays(-options.Value.FindingsRetentionDays);
+        return await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM trading.reconciliation_findings AS finding
+            WHERE finding.created_at < {cutoff}
+              AND finding.id <> (
+                  SELECT latest.id
+                  FROM trading.reconciliation_findings AS latest
+                  WHERE latest.kind = finding.kind
+                    AND latest.asset_code = finding.asset_code
+                  ORDER BY latest.created_at DESC, latest.id DESC
+                  LIMIT 1)
+            """, cancellationToken);
     }
 
     private static TradingReconciliationFinding Finding(

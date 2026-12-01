@@ -19,6 +19,7 @@ internal static class AnonymousEndpointCatalog
         new("/api/v1/system/info", "Service metadata for load balancers and clients."),
         new("/health/live", "Liveness probe must not require auth."),
         new("/health/ready", "Readiness probe must not require auth."),
+        new("/metrics", "Prometheus scrape endpoint; exposes aggregate counters only, no user data."),
         new("/diagnostics/probe", "Diagnostics probe, only mapped when Diagnostics:EnableProbes is set."),
         new("/openapi/{documentName}.json", "API documentation is public when enabled."),
         new("/scalar/{documentName}", "API documentation UI is public when enabled."),

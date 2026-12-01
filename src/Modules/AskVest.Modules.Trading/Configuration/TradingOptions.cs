@@ -42,6 +42,12 @@ public sealed class TradingOptions
     /// </summary>
     public int ReconciliationIntervalMinutes { get; set; } = 60;
 
+    /// <summary>
+    /// Days a reconciliation finding is kept. The newest finding per
+    /// (kind, asset) always survives so operators keep the current state.
+    /// </summary>
+    public int FindingsRetentionDays { get; set; } = 30;
+
     public int SubmissionStuckSeconds { get; set; } = 60;
 
     public int SubmittedTimeoutSeconds { get; set; } = 900;
@@ -88,6 +94,8 @@ public sealed class TradingOptions
                 "Trading:SubmittedTimeoutSeconds must be at least 60.");
             Check(options.GatewayTimeoutSeconds is >= 1 and <= 120,
                 "Trading:GatewayTimeoutSeconds must be between 1 and 120.");
+            Check(options.FindingsRetentionDays is >= 1 and <= 3650,
+                "Trading:FindingsRetentionDays must be between 1 and 3650.");
             foreach (var (key, route) in options.Gateway.Routes)
             {
                 Check(!string.IsNullOrWhiteSpace(key), "Trading:Gateway:Routes keys must not be empty.");

@@ -314,3 +314,7 @@ dotnet_diagnostic.CA1819.severity = none
 # The gift expiry job must survive any failure and retry on the next tick.
 [src/Modules/AskVest.Modules.Gifts/Services/GiftExpiryJob.cs]
 dotnet_diagnostic.CA1031.severity = none
+
+# The metrics endpoint is best-effort: a failing module must not break scrapes.
+[src/AskVest.Api/Endpoints/MetricsEndpoints.cs]
+dotnet_diagnostic.CA1031.severity = none

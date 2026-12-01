@@ -20,6 +20,26 @@
       "explorerLinkTemplate": "https://holesky.etherscan.io/address/{address}",
       "requiredConfirmations": 1,
       "status": "disabled"
+    },
+    {
+      "id": "stellar:testnet",
+      "family": "stellar",
+      "name": "Stellar Testnet (sample)",
+      "nativeAssetSymbol": "XLM",
+      "nativeDecimals": 7,
+      "explorerLinkTemplate": "https://stellar.expert/explorer/testnet/account/{address}",
+      "requiredConfirmations": 1,
+      "status": "enabled"
+    },
+    {
+      "id": "stellar:pubnet",
+      "family": "stellar",
+      "name": "Stellar Public Network (sample, disabled)",
+      "nativeAssetSymbol": "XLM",
+      "nativeDecimals": 7,
+      "explorerLinkTemplate": "https://stellar.expert/explorer/public/account/{address}",
+      "requiredConfirmations": 1,
+      "status": "disabled"
     }
   ]
 }

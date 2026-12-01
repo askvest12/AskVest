@@ -33,7 +33,7 @@ Every external provider that touches on-chain assets is chain-aware. Each adapte
 
 The catalog token's free-form **gateway key** names which execution adapter handles that token. Phase 10 resolves the key to an adapter and fails closed when no adapter claims the token's chain and standard. No adapter is assumed to exist yet; the key is stored and required for listing but never exposed by the API.
 
-Chain identity rules live in `00-system-overview.md` under "Catalog chain-agnostic rules": CAIP-2 chain ids, CAIP-19 asset ids computed from chain, standard and canonical address, and a chain family handler (`evm` implemented; `svm`, `move`, `other` reserved) as the only seam that knows address formats.
+Chain identity rules live in `00-system-overview.md` under "Catalog chain-agnostic rules": CAIP-2 chain ids, CAIP-19 asset ids computed from chain, standard and canonical address, and a chain family handler (`evm` and `stellar` implemented; `svm`, `move`, `other` reserved) as the only seam that knows address formats.
 
 ## Market data provider contract (Phase 5)
 

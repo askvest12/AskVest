@@ -1,0 +1,210 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a2301851107300a29a9a582e71fb02"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p11-signup-1796103229
+>>> body: {"email":"funding-1796103229@smoke.test","password":"CorrectHorseSmoke11"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a23018512276e3a0c6b9645f5bcddc"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p11-verify-1796103229
+>>> body: {"email":"funding-1796103229@smoke.test","code":"904188"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a2301859c97ae49090d8309194e4c7"}
+
+>>> login ok
+=== funding gated before real eligibility ===
+>>> GET /api/v1/real/funding/methods
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"country_required","message":"A country of residence must be declared."},{"field":"consent_required","message":"Accept the current documents: terms, privacy."},{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQFC7T8QDE0:00000001"}
+
+=== consents + country + kyc approve ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a230185a9f76adae63fc9fe261b3e6"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p11-consents-1796103229
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}, {"type": "issuer_terms:sample-issuer-north", "version": "dev-1", "sha256": "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a230185ace7af7a715e7136d945e54"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p11-country-1796103229
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a230185b0e787eb727de5099cff1a6"}
+
+>>> POST /api/v1/compliance/kyc/start
+>>> body: {}
+<<< 200
+{"success":true,"message":"Verification session ready.","data":{"providerReference":"fake-01a230185b3d7340ae60c1bb07f30a6f","sessionUrl":"https://kyc.example.test/session/fake-01a230185b3d7340ae60c1bb07f30a6f","kycStatus":"InReview"},"error":null,"correlationId":"01a230185b3671f19f8e4f913482f451"}
+
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230185c18700bbc2be82f2c31e595"}
+
+=== required learning lesson (what-you-own) ===
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p11-quiz-1796103229
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a230185c337fa8b0a6dee049ea4062"}
+
+=== funding methods now open: limits and fees for the app ===
+>>> GET /api/v1/real/funding/methods
+<<< 200
+{"success":true,"message":"Methods loaded.","data":[{"currency":"ZAR","deposit":{"minimum":"1","maximum":"50000","dailyMaximum":"100000"},"withdrawal":{"minimum":"1","maximum":"50000","daily24Maximum":"100000","daily30Maximum":"200000","flatFee":"1","feeBps":100}},{"currency":"XOF","deposit":{"minimum":"1","maximum":"50000","dailyMaximum":"100000"},"withdrawal":{"minimum":"1","maximum":"50000","daily24Maximum":"100000","daily30Maximum":"200000","flatFee":"0","feeBps":0}}],"error":null,"correlationId":"01a230185c577d5d982fd38acb97e68f"}
+
+=== practice mode has no funding routes ===
+>>> GET /api/v1/practice/funding/methods
+<<< 404
+{"success":false,"message":"The route was not found.","data":null,"error":{"code":"route.not_found","details":null},"correlationId":"01a230185c6c7240927953e22f2d5ef0"}
+
+>>> POST /api/v1/practice/funding/deposit-intents  Idempotency-Key: p11-pdep-1796103229
+>>> body: {"currency":"ZAR","amount":"10"}
+<<< 404
+{"success":false,"message":"The route was not found.","data":null,"error":{"code":"route.not_found","details":null},"correlationId":"01a230185c7b7a63a93e5bcb1423b31d"}
+
+=== funding account (idempotent replay) ===
+>>> POST /api/v1/real/funding/accounts  Idempotency-Key: p11-facc-1796103229
+>>> body: {"currency":"ZAR"}
+<<< 200
+{"success":true,"message":"Funding account ready.","data":{"id":"01a23018-5c99-74c4-a025-ec237a141bba","currency":"ZAR","instruction":{"reference":"fpi-e8c2f3484f59a7416852b1d7","fields":{"accountName":"AskVest User","bankName":"Fake Settlement Bank","accountNumber":"fpi-e8c2f3484f59a7416852b1d7","currency":"ZAR"}},"createdAt":"2026-12-01T05:33:52.6658311Z"},"error":null,"correlationId":"01a230185c8a7fde90a9e88e0abfba66"}
+
+>>> account reference: fpi-e8c2f3484f59a7416852b1d7
+>>> POST /api/v1/real/funding/accounts  Idempotency-Key: p11-facc-1796103229
+>>> body: {"currency":"ZAR"}
+<<< 200
+{"success":true,"message":"Funding account ready.","data":{"id":"01a23018-5c99-74c4-a025-ec237a141bba","currency":"ZAR","instruction":{"reference":"fpi-e8c2f3484f59a7416852b1d7","fields":{"accountName":"AskVest User","bankName":"Fake Settlement Bank","accountNumber":"fpi-e8c2f3484f59a7416852b1d7","currency":"ZAR"}},"createdAt":"2026-12-01T05:33:52.6658311Z"},"error":null,"correlationId":"01a230185c8a7fde90a9e88e0abfba66"}
+
+=== deposit webhook negatives ===
+>>> POST /api/v1/webhooks/funding/fake (bad signature)
+<<< 401
+{"success":false,"message":"The webhook signature is not valid.","data":null,"error":{"code":"webhook.invalid_signature","details":null},"correlationId":"01a230185cfc7322811ca7c0254937be"}
+
+>>> POST /api/v1/webhooks/funding/fake (stale timestamp)
+<<< 400
+{"success":false,"message":"The webhook timestamp is missing or stale.","data":null,"error":{"code":"webhook.stale_timestamp","details":null},"correlationId":"01a230185d1b7ff2bef2bcca0ddcbd2c"}
+
+>>> POST /api/v1/webhooks/funding/unknown (unknown provider)
+<<< 404
+{"success":false,"message":"The route was not found.","data":null,"error":{"code":"route.not_found","details":null},"correlationId":"01a230185d2d76909804169aca43d816"}
+
+=== signed deposit webhook credits once; replay deduplicated ===
+>>> POST /api/v1/webhooks/funding/fake (signed deposit 500 ZAR)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230185d4c7158997db2aded7673e7"}
+
+>>> replay same event
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a230185d847d06948721ea49c2fd4b"}
+
+>>> GET /api/v1/real/funding/deposits
+<<< 200
+{"success":true,"message":"Deposits loaded.","data":{"items":[{"id":"01a23018-5d4f-7021-a008-7eb3ef014702","currency":"ZAR","amount":"500.00000000","providerFee":"0.00000000","state":"credited","detailCode":null,"shortfall":"0.00000000","createdAt":"2026-12-01T05:33:52.0000000Z","creditedAt":"2026-12-01T05:33:52.8496780Z","reversedAt":null}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a2301869637d98bb20f714bd47ef2b"}
+
+>>> GET /api/v1/real/balances
+<<< 200
+{"success":true,"message":"Balances loaded.","data":[{"asset":"ZAR","available":"500","held":"0"}],"error":null,"correlationId":"01a23018697b7b8a89a820a13527167b"}
+
+=== unverified second user is refused on real funding ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p11-signup2-1796103229
+>>> body: {"email":"funding-unverified-1796103229@smoke.test","password":"CorrectHorseSmoke11"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a2301869907418b11acc682861bdc2"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p11-verify2-1796103229
+>>> body: {"email":"funding-unverified-1796103229@smoke.test","code":"523230"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a2301872477239b9c2e1a43d834114"}
+
+>>> GET /api/v1/real/funding/methods
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"country_required","message":"A country of residence must be declared."},{"field":"consent_required","message":"Accept the current documents: terms, privacy."},{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQFC7T8QDEM:00000001"}
+
+>>> POST /api/v1/real/funding/deposit-intents  Idempotency-Key: p11-unverdep-1796103229
+>>> body: {"currency":"ZAR","amount":"10"}
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"country_required","message":"A country of residence must be declared."},{"field":"consent_required","message":"Accept the current documents: terms, privacy."},{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQFC7T8QDEN:00000001"}
+
+=== withdrawal over available balance refused ===
+>>> POST /api/v1/account/pin  Idempotency-Key: p11-pin-1796103229
+>>> body: {"password":"CorrectHorseSmoke11","pin":"135790"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a2301873257f14b471dbcb64d1fa5c"}
+
+>>> beneficiary provider reference: fpb-602d4ef20d580a78ea4b4c85
+>>> POST /api/v1/auth/step-up
+>>> body: {"purpose":"change_withdrawal_address","pin":"135790","binding":"ZAR:fpb-602d4ef20d580a78ea4b4c85"}
+<<< 200
+{"success":true,"message":"Step-up grant issued.","data":{"grantToken":"J5c37pKbiRR06PoDHp2Ng-CxQ74kAHVbkniLZTCfmU0","expiresAt":"2026-12-01T05:35:58.8134824Z"},"error":null,"correlationId":"01a2301874457f91b803b1942db55446"}
+
+>>> POST /api/v1/real/funding/beneficiaries  Idempotency-Key: p11-ben-1796103229
+>>> body: {"currency":"ZAR","details":{"accountName":"Funding Smoke","accountNumber":"9988776655","bankName":"Smoke Bank"},"stepUpToken":"J5c37pKbiRR06PoDHp2Ng-CxQ74kAHVbkniLZTCfmU0"}
+<<< 200
+{"success":true,"message":"Beneficiary added.","data":{"id":"01a23018-758c-7f17-b970-55a8b0028b16","currency":"ZAR","maskedDisplay":"****moke ****6655 ****Bank","nameVerified":true,"state":"cooling_off","activeFrom":"2026-12-01T05:34:06.2527365Z","createdAt":"2026-12-01T05:33:59.0527365Z"},"error":null,"correlationId":"01a2301875697a62935343cc46de84e4"}
+
+>>> beneficiary id: 01a23018-758c-7f17-b970-55a8b0028b16 (state cooling_off, active after cooling period ~7s)
+>>> GET /api/v1/real/funding/beneficiaries
+<<< 200
+{"success":true,"message":"Beneficiaries loaded.","data":[{"id":"01a23018-758c-7f17-b970-55a8b0028b16","currency":"ZAR","maskedDisplay":"****moke ****6655 ****Bank","nameVerified":true,"state":"active","activeFrom":"2026-12-01T05:34:06.2527360Z","createdAt":"2026-12-01T05:33:59.0527360Z"}],"error":null,"correlationId":"01a2301899137b7c9fdfb46c2d1a72e5"}
+
+>>> withdrawal preview 999999 ZAR (over balance)
+>>> POST /api/v1/real/funding/withdrawals/previews  Idempotency-Key: p11-wprev-big-1796103229
+>>> body: {"currency":"ZAR","receiveAmount":"999999","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16"}
+<<< 422
+{"success":false,"message":"The funding limit was exceeded: above_maximum.","data":null,"error":{"code":"funding.limit_exceeded","details":null},"correlationId":"01a23018993a7b9e9e58448350e880da"}
+
+>>> withdrawal preview 100 ZAR
+>>> POST /api/v1/real/funding/withdrawals/previews  Idempotency-Key: p11-wprev-1796103229-1
+>>> body: {"currency":"ZAR","receiveAmount":"100","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16"}
+<<< 200
+{"success":true,"message":"Preview created.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100","feeAmount":"2","totalDebited":"102","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"previewed","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":false,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":null,"submittedAt":null,"completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a23018998870cd923ec38a27368d03"}
+
+>>> preview id: 01a23018-99a5-7b6b-b947-084043a147b5 totalDebited: 102
+>>> POST /api/v1/auth/step-up
+>>> body: {"purpose":"authorize_withdrawal","pin":"135790","binding":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224"}
+<<< 200
+{"success":true,"message":"Step-up grant issued.","data":{"grantToken":"uwL7jB1wTpGL3Y-CSrEN47YH3Uf2_hqJdX7Zv-ZRtG8","expiresAt":"2026-12-01T05:36:08.5655860Z"},"error":null,"correlationId":"01a230189a6a79f5a32e759ea749d231"}
+
+>>> POST /api/v1/real/funding/withdrawals  Idempotency-Key: p11-wplace-1796103229
+>>> body: {"previewId":"01a23018-99a5-7b6b-b947-084043a147b5","stepUpToken":"uwL7jB1wTpGL3Y-CSrEN47YH3Uf2_hqJdX7Zv-ZRtG8"}
+<<< 200
+{"success":true,"message":"Withdrawal placed.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"requested","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":null,"completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a230189af274c0a4a4e46f218681c5"}
+
+>>> withdrawal id: 01a23018-99a5-7b6b-b947-084043a147b5
+>>> replay same idempotency key returns original, no second withdrawal
+>>> POST /api/v1/real/funding/withdrawals  Idempotency-Key: p11-wplace-1796103229
+>>> body: {"previewId":"01a23018-99a5-7b6b-b947-084043a147b5","stepUpToken":"uwL7jB1wTpGL3Y-CSrEN47YH3Uf2_hqJdX7Zv-ZRtG8"}
+<<< 200
+{"success":true,"message":"Withdrawal placed.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"requested","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":null,"completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a230189af274c0a4a4e46f218681c5"}
+
+>>> poll withdrawal to terminal state
+>>> GET /api/v1/real/funding/withdrawals/01a23018-99a5-7b6b-b947-084043a147b5
+<<< 200
+{"success":true,"message":"Withdrawal loaded.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"requested","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":null,"completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a230189b8072609ea96811266f7a2d"}
+
+>>> state: requested
+>>> GET /api/v1/real/funding/withdrawals/01a23018-99a5-7b6b-b947-084043a147b5
+<<< 200
+{"success":true,"message":"Withdrawal loaded.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"submitted","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":"2026-12-01T05:34:09.7422370Z","completedAt":null,"failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a23018a7777f2e913c692fbd5158ad"}
+
+>>> state: submitted
+>>> GET /api/v1/real/funding/withdrawals/01a23018-99a5-7b6b-b947-084043a147b5
+<<< 200
+{"success":true,"message":"Withdrawal loaded.","data":{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"completed","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":"2026-12-01T05:34:09.7422370Z","completedAt":"2026-12-01T05:34:12.9547970Z","failedAt":null,"cancelledAt":null},"error":null,"correlationId":"01a23018b38979889acc1a9f29bdc4af"}
+
+>>> state: completed
+>>> GET /api/v1/real/balances
+<<< 200
+{"success":true,"message":"Balances loaded.","data":[{"asset":"ZAR","available":"398","held":"0"}],"error":null,"correlationId":"01a23018b3d87cb7b2f3031ecb4dd293"}
+
+>>> GET /api/v1/real/funding/withdrawals
+<<< 200
+{"success":true,"message":"Withdrawals loaded.","data":{"items":[{"id":"01a23018-99a5-7b6b-b947-084043a147b5","currency":"ZAR","beneficiaryId":"01a23018-758c-7f17-b970-55a8b0028b16","receiveAmount":"100.00000000","feeAmount":"2.00000000","totalDebited":"102.00000000","termsHash":"d2fafab435f248cea06108b76455ddc6dd10010e398ccb0cac013738b3493224","state":"completed","expiresAt":"2026-12-01T05:35:08.2782600Z","previewUsed":true,"detailCode":null,"createdAt":"2026-12-01T05:34:08.2782600Z","requestedAt":"2026-12-01T05:34:08.6664230Z","submittedAt":"2026-12-01T05:34:09.7422370Z","completedAt":"2026-12-01T05:34:12.9547970Z","failedAt":null,"cancelledAt":null}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23018b3ec7e82b93e5e921a767544"}
+
+=== activity feed shows funding events ===
+>>> GET /api/v1/real/activity?limit=10
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"withdrawal:01a23018-99a5-7b6b-b947-084043a147b5","type":"withdrawal","status":"completed","at":"2026-12-01T05:34:08.6664230Z","title":"Withdrawal","amount":"102.00000000","currency":"ZAR","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a23018-99a5-7b6b-b947-084043a147b5"},{"id":"deposit:01a23018-5d4f-7021-a008-7eb3ef014702","type":"deposit","status":"completed","at":"2026-12-01T05:33:52.0000000Z","title":"Deposit","amount":"500.00000000","currency":"ZAR","instrumentId":null,"symbol":null,"side":null,"referenceId":"01a23018-5d4f-7021-a008-7eb3ef014702"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23018b3ff70fa8421fef86eb0df74"}
+
+=== done ===

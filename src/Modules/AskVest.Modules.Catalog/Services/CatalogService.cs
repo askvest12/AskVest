@@ -116,6 +116,48 @@ internal sealed class CatalogService(
         return ids.ToHashSet(StringComparer.Ordinal);
     }
 
+    public async Task<IReadOnlyDictionary<string, CatalogInstrumentDisclosure>> ListInstrumentDisclosuresAsync(
+        IReadOnlyCollection<string> instrumentIds,
+        CancellationToken cancellationToken = default)
+    {
+        var result = instrumentIds.Distinct(StringComparer.Ordinal)
+            .ToDictionary(id => id, _ => (CatalogInstrumentDisclosure?)null, StringComparer.Ordinal);
+        if (result.Count == 0)
+        {
+            return new Dictionary<string, CatalogInstrumentDisclosure>(StringComparer.Ordinal);
+        }
+
+        var ids = result.Keys.ToList();
+        var tokens = await db.Tokens.AsNoTracking()
+            .Where(t => ids.Contains(t.InstrumentId) && t.Status == TokenStatus.Listed)
+            .OrderBy(t => t.Symbol)
+            .Select(t => new { t.InstrumentId, t.IssuerId, t.DisclosureDocumentLink })
+            .ToListAsync(cancellationToken);
+        var issuerIds = tokens.Select(t => t.IssuerId).Distinct().ToList();
+        var issuers = await db.Issuers.AsNoTracking()
+            .Where(i => issuerIds.Contains(i.Id))
+            .Select(i => new { i.Id, i.LegalName, i.LegalDocumentLinks })
+            .ToListAsync(cancellationToken);
+        var issuerById = issuers.ToDictionary(i => i.Id, StringComparer.Ordinal);
+
+        foreach (var group in tokens.GroupBy(t => t.InstrumentId, StringComparer.Ordinal))
+        {
+            var first = group.First();
+            issuerById.TryGetValue(first.IssuerId, out var issuer);
+            result[group.Key] = new CatalogInstrumentDisclosure(
+                true,
+                first.IssuerId,
+                issuer?.LegalName,
+                issuer?.LegalDocumentLinks ?? [],
+                first.DisclosureDocumentLink);
+        }
+
+        return result.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value ?? new CatalogInstrumentDisclosure(false, null, null, [], null),
+            StringComparer.Ordinal);
+    }
+
     public async Task<IReadOnlyList<CatalogToken>> ListListedTokensForChainAsync(
         string chainId,
         CancellationToken cancellationToken = default)

@@ -415,6 +415,63 @@ public sealed class PracticeApiTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Positions_Expose_Tokenized_Flag_And_Issuer_Links()
+    {
+        var suffix = CatalogImportTestData.Suffix();
+        var issuerId = $"po-issuer-{suffix}";
+        var instrumentId = $"po-instr-{suffix}";
+        var imported = await CatalogImportTestData.ImportFolderAsync(
+            fixture,
+            [CatalogImportTestData.Chain()],
+            [CatalogImportTestData.Issuer(issuerId)],
+            [CatalogImportTestData.Instrument(instrumentId, [
+                CatalogImportTestData.Token(
+                    issuerId: issuerId,
+                    address: CatalogImportTestData.Address(suffix, '7'),
+                    assetCode: CatalogImportTestData.AssetCode("POT", suffix),
+                    status: "listed"),
+            ]) with
+            {
+                Symbol = $"POT{suffix[..4]}",
+                ListingExchange = "NMS",
+            }],
+            TestContext.Current.CancellationToken);
+        imported.IsSuccess.ShouldBeTrue(imported.Error?.Message);
+
+        var client = Client();
+        var token = await EligibleUserAsync();
+        using var start = await client.SendAsync(
+            ComplianceTestUsers.Post("/api/v1/practice/account", new { }).Auth(token),
+            TestContext.Current.CancellationToken);
+        start.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var probe = await client.SendAsync(
+            ComplianceTestUsers.Post("/api/v1/diagnostics/marketdata-scenario", new { scenario = "normal" })
+                .Auth(token),
+            TestContext.Current.CancellationToken);
+        probe.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var bought = await client.SendAsync(
+            ComplianceTestUsers.Post(
+                "/api/v1/practice/orders",
+                new { instrumentId, side = "buy", type = "market", amount = "50" },
+                "tok-buy-1").Auth(token),
+            TestContext.Current.CancellationToken);
+        bought.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var positions = await client.SendAsync(
+            ComplianceTestUsers.Get("/api/v1/practice/positions").Auth(token),
+            TestContext.Current.CancellationToken);
+        positions.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var item = (await DataAsync(positions)).GetProperty("items").EnumerateArray()
+            .Single(entry => entry.GetProperty("instrumentId").GetString() == instrumentId);
+        item.GetProperty("tokenized").GetBoolean().ShouldBeTrue();
+        item.GetProperty("issuerTermsLink").GetString()
+            .ShouldBe("https://issuer.example.com/legal");
+        item.GetProperty("disclosureLink").GetString()
+            .ShouldBe("https://example.com/disclosures/token");
+    }
+
+    [Fact]
     public async Task Catalog_Importer_Rejects_Practice_Prefixed_Asset_Codes()
     {
         var suffix = CatalogImportTestData.Suffix();

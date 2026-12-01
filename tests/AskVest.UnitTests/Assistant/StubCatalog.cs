@@ -34,6 +34,14 @@ internal sealed class StubCatalog : ICatalog
     public Task<IReadOnlySet<string>> ListTokenizedInstrumentIdsAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
 
+    public Task<IReadOnlyDictionary<string, CatalogInstrumentDisclosure>> ListInstrumentDisclosuresAsync(
+        IReadOnlyCollection<string> instrumentIds, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<string, CatalogInstrumentDisclosure>>(
+            instrumentIds.Distinct(StringComparer.Ordinal).ToDictionary(
+                id => id,
+                _ => new CatalogInstrumentDisclosure(false, null, null, [], null),
+                StringComparer.Ordinal));
+
     public int ListCalls { get; private set; }
 
     public Task<IReadOnlyList<CatalogInstrument>> ListActiveInstrumentsAsync(CancellationToken cancellationToken = default)

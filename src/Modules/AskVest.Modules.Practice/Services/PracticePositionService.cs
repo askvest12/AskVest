@@ -70,7 +70,10 @@ internal sealed class PracticePositionService(
                 null,
                 null,
                 0m,
-                []), instrumentId));
+                [],
+                false,
+                null,
+                null), instrumentId));
         }
 
         if (priced.Count == 0)
@@ -79,6 +82,7 @@ internal sealed class PracticePositionService(
         }
 
         var instrumentIds = priced.Select(entry => entry.InstrumentId).ToList();
+        var disclosures = await catalog.ListInstrumentDisclosuresAsync(instrumentIds, cancellationToken);
         var prices = await marketData.GetLatestPricesAsync(instrumentIds, cancellationToken);
         var priceByInstrument = prices.ToDictionary(price => price.InstrumentId, StringComparer.Ordinal);
         var costStates = await LoadCostStatesAsync(userId, cancellationToken);
@@ -113,6 +117,11 @@ internal sealed class PracticePositionService(
                 UnrealizedGainPercent = unrealizedPercent,
                 RealizedGain = state?.RealizedGain ?? 0m,
                 Sparkline = sparklines.GetValueOrDefault(instrumentId) ?? [],
+                Tokenized = disclosures.GetValueOrDefault(instrumentId)?.Tokenized ?? false,
+                IssuerTermsLink = disclosures.GetValueOrDefault(instrumentId) is { IssuerLegalDocumentLinks.Count: > 0 } disclosure
+                    ? disclosure.IssuerLegalDocumentLinks[0]
+                    : null,
+                DisclosureLink = disclosures.GetValueOrDefault(instrumentId)?.DisclosureDocumentLink,
             });
         }
 

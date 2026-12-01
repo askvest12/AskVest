@@ -47,6 +47,11 @@ services:
       Messaging__Sms__ForwardTo: sms@askvest.local
       Compliance__RealMoneyEnabled: "true"
       Compliance__Kyc__Provider: "fake"
+      Compliance__Documents__5__Type: "issuer_terms:sample-issuer-north"
+      Compliance__Documents__5__Version: "dev-1"
+      Compliance__Documents__5__Url: "https://issuer-north.example.com/legal/terms"
+      Compliance__Documents__5__Sha256: "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"
+      Compliance__Documents__5__RequiredFor: "purchase"
       Compliance__Screening__Provider: "fake"
       Compliance__Screening__HitNameMarker: "SMOKE-SANCTIONED"
       MarketData__Enabled: "true"

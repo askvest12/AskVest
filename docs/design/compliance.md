@@ -14,7 +14,7 @@ adapter contract.
 | Topic | Decision |
 |---|---|
 | Consent storage | Document definitions live in configuration (type, current version, link, SHA-256 hash of the published text, which mode requires it). Changing a version in configuration and deploying forces re-acceptance. The database stores only each user's acceptances. |
-| Documents | `terms`, `privacy` (required for Practice) and `risk_disclosure`, `token_disclosure` (additionally required for Real). The token disclosure states that a token is not the underlying share and lists issuer, backing, rights and exit options. |
+| Documents | `terms`, `privacy` (required for Practice) and `risk_disclosure`, `token_disclosure` (additionally required for Real). The token disclosure states that a token is not the underlying share and lists issuer, backing, rights and exit options. Purchase-scoped documents (`issuer_terms:{issuerId}` convention) gate per-instrument buys through `IConsentGuard`, never route eligibility. |
 | Consent timing | Accepted through its own authenticated endpoint after sign-up, gating each mode. |
 | Country | The user declares a country (ISO 3166-1 alpha-2). After KYC approval the provider's verified country is used instead. Rules are configuration: a blocked list (both modes denied) and a real-money-enabled list. Anything not blocked is allowed for Practice. The seed blocked list is KP, IR, SY and CU as a conservative starting point that legal must confirm before launch. The real-money list is empty in the base configuration and filled only in development and test settings. |
 | Mode | Not a stored flag. Real eligibility is derived on demand from country, consents, KYC, screening and the kill switch. |
@@ -93,8 +93,14 @@ features use the groups.
 Section `Compliance`, validated at startup:
 
 - `Documents`: list of `{ Type, Version, Url, Sha256, RequiredFor }` where
-  `RequiredFor` is `practice` or `real`. Document types must not repeat; every
-  entry needs a version and a 64-char hex hash.
+  `RequiredFor` is `practice`, `real`, `assistant` or `purchase`.
+  `purchase` documents are enforced only by `IConsentGuard` for
+  per-instrument actions and never appear in route eligibility blockers.
+  Issuer terms follow the type convention `issuer_terms:{issuerId}` so one
+  issuer's terms version independently of the platform documents.
+  Document types must not repeat; every entry needs a version and a
+  64-char hex hash. Legal text is supplied by the user or their lawyer;
+  shipped entries carry clearly marked placeholder links and hashes.
 - `BlockedCountries`: ISO 3166-1 alpha-2 codes denied for both modes.
 - `RealMoneyCountries`: ISO codes allowed for Real (empty by default).
 - `RealMoneyEnabled`: kill switch, false by default.
@@ -181,8 +187,8 @@ reviews it; sample content is clearly marked and refused in Production.
 ## Data
 
 Schema `compliance`: `consent_records`, `compliance_profiles`,
-`kyc_webhook_events`, `compliance_events` (append only; the application role
-gets no update or delete rights). No foreign keys to other modules.
+`kyc_webhook_events`, `compliance_events` (all append only; the application
+role gets no update or delete rights). No foreign keys to other modules.
 
 Event types: consent accepted, country set, country changed, KYC started,
 KYC approved, KYC rejected, screening clear, screening hit, webhook rejected.
@@ -190,8 +196,9 @@ KYC approved, KYC rejected, screening clear, screening hit, webhook rejected.
 ## Contracts for other modules
 
 `AskVest.Modules.Compliance.Contracts` exposes `GetEligibility(userId)`
-(returning the flags and blockers), `IsRealMoneyCountry(countryCode)` and
-`IRealMoneyGuard`. Phases 6, 10, 11, 12 and 15 consume them. Identity is
+(returning the flags and blockers), `IsRealMoneyCountry(countryCode)`,
+`IRealMoneyGuard` and `IConsentGuard`. Phases 6, 10, 11, 12 and 15 consume
+them. Identity is
 read only through `AskVest.Modules.Identity.Contracts.IUserDirectory`.
 Compliance reads incomplete required lessons only through
 `AskVest.Modules.Learning.Contracts`; it never touches Learning tables.
@@ -216,3 +223,20 @@ a credited funding deposit and unlocks only after verification,
 `first_investment` follows the first trade journal in either book. Steps
 report `done`, `pending` or `locked` with completed/total counts; nothing
 is stored and no client input can mark a step done.
+
+`IConsentGuard.EnsureAcceptedAsync(userId, documentTypes)` is the guard for
+per-instrument real-money actions: Phase 12 calls it before the first
+purchase of a tokenized instrument with `token_disclosure` and
+`issuer_terms:{issuerId}` for that instrument's issuer. It succeeds only
+when the caller accepted the current configured version of every listed
+type; an unconfigured type counts as missing, a superseded acceptance never
+satisfies it, and failures carry `compliance.not_eligible` with one
+`consent_required` detail per missing type. Consent records themselves are
+append only for the application role, one row per user, document type and
+version, recording version, content hash, timestamp, IP and user agent;
+`GET /api/v1/compliance/documents` lists every configured document with its
+current-version acceptance flag and `POST /api/v1/compliance/consents`
+records acceptance idempotently per version (`compliance.consent_version_mismatch`
+on any stale or unknown entry). Catalog instrument detail, portfolio
+holdings and practice positions expose `tokenized`, `issuerTermsLink` and
+`disclosureLink` so the app can render the tokenized-products notice.

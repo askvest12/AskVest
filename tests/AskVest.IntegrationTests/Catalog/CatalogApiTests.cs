@@ -205,6 +205,49 @@ public sealed class CatalogApiTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Instrument_Detail_Exposes_Tokenized_Flag_And_Issuer_Links()
+    {
+        var suffix = CatalogImportTestData.Suffix();
+        var issuerId = $"api-issuer-{suffix}";
+        var tokenizedId = $"api-instr-t-{suffix}";
+        var plainId = $"api-instr-p-{suffix}";
+        await ImportAsync(
+            [Chain("eip155:11155111")],
+            [Issuer(issuerId)],
+            [
+                CatalogImportTestData.Instrument(tokenizedId, [
+                    CatalogImportTestData.Token(issuerId: issuerId,
+                        address: CatalogImportTestData.Address(suffix, '1'),
+                        assetCode: CatalogImportTestData.AssetCode("DIT", suffix), status: "listed"),
+                ]),
+                CatalogImportTestData.Instrument(plainId),
+            ]);
+
+        var token = await VerifiedUserAsync();
+        var client = Client();
+
+        using var tokenized = await client.SendAsync(
+            ComplianceTestUsers.Get($"/api/v1/catalog/instruments/{tokenizedId}").Auth(token),
+            TestContext.Current.CancellationToken);
+        tokenized.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var disclosure = (await DataAsync(tokenized)).GetProperty("disclosure");
+        disclosure.GetProperty("tokenized").GetBoolean().ShouldBeTrue();
+        disclosure.GetProperty("issuerTermsUrl").GetString()
+            .ShouldBe("https://issuer.example.com/legal");
+        disclosure.GetProperty("disclosureUrl").GetString()
+            .ShouldBe("https://example.com/disclosures/token");
+
+        using var plain = await client.SendAsync(
+            ComplianceTestUsers.Get($"/api/v1/catalog/instruments/{plainId}").Auth(token),
+            TestContext.Current.CancellationToken);
+        plain.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var plainDisclosure = (await DataAsync(plain)).GetProperty("disclosure");
+        plainDisclosure.GetProperty("tokenized").GetBoolean().ShouldBeFalse();
+        plainDisclosure.GetProperty("issuerTermsUrl").ValueKind.ShouldBe(JsonValueKind.Null);
+        plainDisclosure.GetProperty("disclosureUrl").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task Token_Detail_Returns_Disclosures_Without_Gateway_Key_Or_Reviewer()
     {
         var suffix = CatalogImportTestData.Suffix();

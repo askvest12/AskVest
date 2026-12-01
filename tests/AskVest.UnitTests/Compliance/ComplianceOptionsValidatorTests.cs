@@ -79,6 +79,14 @@ public sealed class ComplianceOptionsValidatorTests
     }
 
     [Fact]
+    public void Purchase_RequiredFor_Passes()
+    {
+        var options = ValidOptions();
+        options.Documents[0].RequiredFor = "purchase";
+        Validate(options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Unknown_RequiredFor_Fails()
     {
         var options = ValidOptions();

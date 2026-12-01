@@ -18,4 +18,7 @@ public sealed record PortfolioHolding(
     decimal RealizedProfit,
     decimal Income,
     IReadOnlyList<string> Flags,
-    IReadOnlyList<PortfolioTokenBreakdown> Tokens);
+    IReadOnlyList<PortfolioTokenBreakdown> Tokens,
+    bool Tokenized,
+    string? IssuerTermsLink,
+    string? DisclosureLink);

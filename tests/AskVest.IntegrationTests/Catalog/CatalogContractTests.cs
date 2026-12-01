@@ -142,6 +142,36 @@ public sealed class CatalogContractTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ListInstrumentDisclosures_Reports_Tokenized_And_Issuer_Links()
+    {
+        var suffix = CatalogImportTestData.Suffix();
+        var (chain, issuer, instrument, _) = Minimal(suffix);
+        var plain = CatalogImportTestData.Instrument($"ctr-plain-{suffix}");
+        await ImportAsync([chain], [issuer], [instrument, plain]);
+        await using var provider = CatalogImportTestData.CreateProvider(fixture, UnusedDataPath());
+        await using var scope = provider.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ICatalog>();
+
+        var disclosures = await catalog.ListInstrumentDisclosuresAsync(
+            [instrument.Id, plain.Id, "missing"], TestContext.Current.CancellationToken);
+
+        var tokenized = disclosures[instrument.Id];
+        tokenized.Tokenized.ShouldBeTrue();
+        tokenized.IssuerId.ShouldBe(issuer.Id);
+        tokenized.IssuerLegalName.ShouldBe(issuer.LegalName);
+        tokenized.IssuerLegalDocumentLinks.ShouldBe(issuer.LegalDocumentLinks);
+        tokenized.DisclosureDocumentLink.ShouldBe("https://example.com/disclosures/token");
+
+        var plainDisclosure = disclosures[plain.Id];
+        plainDisclosure.Tokenized.ShouldBeFalse();
+        plainDisclosure.IssuerId.ShouldBeNull();
+        plainDisclosure.IssuerLegalDocumentLinks.ShouldBeEmpty();
+        plainDisclosure.DisclosureDocumentLink.ShouldBeNull();
+
+        disclosures["missing"].Tokenized.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task GetAvailability_Returns_Null_For_Unknown_Token()
     {
         await using var provider = CatalogImportTestData.CreateProvider(fixture, UnusedDataPath());

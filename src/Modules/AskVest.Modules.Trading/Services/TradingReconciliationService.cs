@@ -97,11 +97,17 @@ internal sealed class TradingReconciliationService(
         var recentCutoff = now.AddHours(-24);
         var recent = await db.ReconciliationFindings.AsNoTracking()
             .Where(finding => finding.CreatedAt >= recentCutoff)
-            .Select(finding => new { finding.Kind, finding.AssetCode, finding.GatewayAmount, finding.LocalAmount })
+            .Select(finding => new
+            {
+                finding.Kind,
+                finding.AssetCode,
+                finding.GatewayAmount,
+                finding.LocalAmount,
+            })
             .ToListAsync(cancellationToken);
         var seen = recent
-            .Select(finding => $"{finding.Kind}|{finding.AssetCode}|{finding.GatewayAmount}|{finding.LocalAmount}")
-            .ToHashSet(StringComparer.Ordinal);
+            .Select(finding => (finding.Kind, finding.AssetCode, finding.GatewayAmount, finding.LocalAmount))
+            .ToHashSet();
 
         foreach (var snapshot in snapshots)
         {
@@ -121,7 +127,7 @@ internal sealed class TradingReconciliationService(
                 var gatewayQty = gatewayPositions.GetValueOrDefault(tokenId);
                 var ledgerQty = ledgerByAsset.GetValueOrDefault(assetCode);
                 if (gatewayQty != ledgerQty
-                    && seen.Add($"position|{assetCode}|{gatewayQty}|{ledgerQty}"))
+                    && seen.Add(("position", assetCode, gatewayQty, ledgerQty)))
                 {
                     findings.Add(Finding("position", assetCode, gatewayQty, ledgerQty, now));
                 }
@@ -134,7 +140,7 @@ internal sealed class TradingReconciliationService(
                 var gatewayAmount = gatewayCash.GetValueOrDefault(assetCode);
                 var localAmount = localCash.GetValueOrDefault(assetCode);
                 if (gatewayAmount != localAmount
-                    && seen.Add($"cash|{assetCode}|{gatewayAmount}|{localAmount}"))
+                    && seen.Add(("cash", assetCode, gatewayAmount, localAmount)))
                 {
                     findings.Add(Finding("cash", assetCode, gatewayAmount, localAmount, now));
                 }

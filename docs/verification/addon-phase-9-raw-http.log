@@ -1,0 +1,137 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a22f97349f7ba8bf2d45004c539b3d"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p9-signup-1796094768
+>>> body: {"email":"onboarding-1796094768@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22f9734dc72f49a9aa1ec70aa7d56"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p9-verify-1796094768
+>>> body: {"email":"onboarding-1796094768@smoke.test","code":"453664"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22f97478a72d2a8855e10c9ab908d"}
+
+>>> login ok, token acquired
+=== checklist for a brand-new user (expect 1 of 4) ===
+>>> GET /api/v1/onboarding/checklist
+<<< 200
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":1,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"pending","estimatedMinutes":2},{"id":"add_money","status":"locked","estimatedMinutes":null},{"id":"first_investment","status":"pending","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f9751be7fcb86a286c20f64067c"}
+
+=== kyc status before anything (not_started) ===
+>>> GET /api/v1/compliance/kyc/status
+<<< 200
+{"success":true,"message":"Verification status retrieved.","data":{"status":"not_started","rejectionCode":null,"attemptsUsed":0,"attemptsRemaining":3,"decidedAt":null,"expiresAt":null},"error":null,"correlationId":"01a22f97542278e49b1c7d26f7d97919"}
+
+=== kyc/start blocked before consents and country ===
+>>> POST /api/v1/compliance/kyc/start
+>>> body: {}
+<<< 403
+{"success":false,"message":"The account is not eligible for real money verification.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"country_required","message":"A country of residence must be declared."},{"field":"consent_required","message":"Accept the current documents: terms, privacy."},{"field":"country_not_supported","message":"Real money is not available in this country."},{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."}]},"correlationId":"01a22f97549575e1b971d8b368f061da"}
+
+=== accept all documents + country ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false}]},"error":null,"correlationId":"01a22f9755f37b5386e703d59bba582d"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p9-consents-1796094768
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}, {"type": "risk_disclosure", "version": "dev-1", "sha256": "1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6"}, {"type": "token_disclosure", "version": "dev-1", "sha256": "54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419"}, {"type": "ai_processing", "version": "dev-1", "sha256": "9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22f9756cd797eb427c0094d6ebe1a"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p9-country-1796094768
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a22f9757ef77da96318dba6b8ad772"}
+
+=== checklist still 1 of 4 (verify pending) ===
+>>> GET /api/v1/onboarding/checklist
+<<< 200
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":1,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"pending","estimatedMinutes":2},{"id":"add_money","status":"locked","estimatedMinutes":null},{"id":"first_investment","status":"pending","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f97594379029f7da5ce1618217b"}
+
+=== kyc/start -> session url + in_review ===
+>>> POST /api/v1/compliance/kyc/start
+>>> body: {}
+<<< 200
+{"success":true,"message":"Verification session ready.","data":{"providerReference":"fake-01a22f9759c77f05969ac5c25eb0ab97","sessionUrl":"https://kyc.example.test/session/fake-01a22f9759c77f05969ac5c25eb0ab97","kycStatus":"InReview"},"error":null,"correlationId":"01a22f9759987b7489f5d17b0e6d51b8"}
+
+>>> providerReference: fake-01a22f9759c77f05969ac5c25eb0ab97
+>>> GET /api/v1/compliance/kyc/status
+<<< 200
+{"success":true,"message":"Verification status retrieved.","data":{"status":"in_review","rejectionCode":null,"attemptsUsed":1,"attemptsRemaining":2,"decidedAt":null,"expiresAt":null},"error":null,"correlationId":"01a22f975a6d7eb08cd5d10734ca50e0"}
+
+=== webhook abuse: bad signature 401, stale timestamp 400 ===
+>>> POST /api/v1/webhooks/kyc/fake (bad signature)
+<<< 401
+{"success":false,"message":"The webhook signature is not valid.","data":null,"error":{"code":"webhook.invalid_signature","details":null},"correlationId":"01a22f975af17d0582753e48bae64bef"}
+
+>>> POST /api/v1/webhooks/kyc/fake (stale timestamp)
+<<< 400
+{"success":false,"message":"The webhook timestamp is missing or stale.","data":null,"error":{"code":"webhook.stale_timestamp","details":null},"correlationId":"01a22f975b7072709b10ae678b2f8c94"}
+
+=== signed approval webhook, then replay ===
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a22f975bd07655ba48034a67c0b609"}
+
+>>> POST /api/v1/webhooks/kyc/fake (replay same event)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a22f975cb07e7bb3aac296825356e5"}
+
+=== kyc status approved + checklist 2 of 4 ===
+>>> GET /api/v1/compliance/kyc/status
+<<< 200
+{"success":true,"message":"Verification status retrieved.","data":{"status":"approved","rejectionCode":null,"attemptsUsed":1,"attemptsRemaining":2,"decidedAt":"2026-12-01T03:12:58.3317440Z","expiresAt":"2028-12-01T03:12:58.3317440Z"},"error":null,"correlationId":"01a22f975d5c7de2890c071c3473db96"}
+
+>>> GET /api/v1/onboarding/checklist
+<<< 200
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":2,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"done","estimatedMinutes":2},{"id":"add_money","status":"pending","estimatedMinutes":null},{"id":"first_investment","status":"pending","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f975d9d751985b5e62bfedb8a5f"}
+
+=== real book still gated: learning not complete ===
+>>> GET /api/v1/real/activity
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQFB3QB02B0:00000001"}
+
+=== practice trade -> first_investment done ===
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: p9-scenario-1796094768
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22f975e6f71e3a612db8a9092ce0e"}
+
+>>> GET /api/v1/marketdata/explore?limit=5
+<<< 200
+{"success":true,"message":"Instruments loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-aapl","price":"79.400000000000000000","currency":"USD","asOf":"2026-12-01T03:12:59.0473330Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.100000000000000000","dailyChangePercent":"0.1261"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-global-etf","price":"87.210000000000000000","currency":"USD","asOf":"2026-12-01T03:12:59.0473330Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.110000000000000000","dailyChangePercent":"0.1263"}},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-hostile-fixture","price":"42.650000000000000000","currency":"USD","asOf":"2026-12-01T03:12:59.0473330Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"42.600000000000000000","dailyChange":"0.050000000000000000","dailyChangePercent":"0.1174"}},{"instrumentId":"sample-nvda","symbol":"SNVDA","name":"SampleNvda Corporation (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-nvda","price":"31.810000000000000000","currency":"USD","asOf":"2026-12-01T03:12:59.0473330Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"31.700000000000000000","dailyChange":"0.110000000000000000","dailyChangePercent":"0.3470"}}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f975efa7b1588570b96656b73dd"}
+
+>>> instrument: sample-aapl
+>>> POST /api/v1/practice/account  Idempotency-Key: p9-account-1796094768
+>>> body: {}
+<<< 200
+{"success":true,"message":"Practice account ready.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-12-01T03:13:03.1316120Z"},"error":null,"correlationId":"01a22f97603479a883505c7b02d28370"}
+
+>>> POST /api/v1/practice/orders  Idempotency-Key: p9-buy-1796094768
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"50"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22f97-641c-7d08-94b3-196556acf85e","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"50","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"0.629722","fillPrice":"79.4","cashAmount":"50.249927","fee":"0.25","realizedGain":null,"priceAsOf":"2026-12-01T03:12:59.0473330Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T03:13:00.5569878Z","filledAt":"2026-12-01T03:13:00.5569878Z","cancelledAt":null},"error":null,"correlationId":"01a22f9763657b918553c0101535b422"}
+
+>>> GET /api/v1/onboarding/checklist
+<<< 200
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":3,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"done","estimatedMinutes":2},{"id":"add_money","status":"pending","estimatedMinutes":null},{"id":"first_investment","status":"done","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f9766b47ef4ac8e02e14d36ae02"}
+
+=== seed a credited deposit row (provider path proven by Funding smoke tests) ===
+ERROR:  column "email" does not exist
+LINE 1: SELECT id FROM identity.users WHERE email='onboarding-179609...
+                                            ^
+>>> user id: 
+ERROR:  invalid input syntax for type uuid: ""
+LINE 6: ...random_uuid(), 'fake', 'dep-evidence-1796094768', '', 'USD',...
+                                                             ^
+>>> GET /api/v1/onboarding/checklist
+<<< 200
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":3,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"done","estimatedMinutes":2},{"id":"add_money","status":"pending","estimatedMinutes":null},{"id":"first_investment","status":"done","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f976bc57d5789618383da80b487"}
+
+=== done ===
+=== deposit seeded (normalized_email lookup fix) ===
+>>> GET /api/v1/onboarding/checklist
+{"success":true,"message":"Onboarding checklist loaded.","data":{"completed":4,"total":4,"steps":[{"id":"create_account","status":"done","estimatedMinutes":null},{"id":"verify_identity","status":"done","estimatedMinutes":2},{"id":"add_money","status":"done","estimatedMinutes":null},{"id":"first_investment","status":"done","estimatedMinutes":null}]},"error":null,"correlationId":"01a22f97cddf747080182aac63419be9"}
+<<< 200

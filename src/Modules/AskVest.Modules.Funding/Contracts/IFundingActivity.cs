@@ -31,4 +31,11 @@ public interface IFundingActivity
         string kind,
         Guid id,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// True when the user has at least one credited (completed) deposit.
+    /// Reversed, quarantined, pending and failed deposits do not count.
+    /// Used by the onboarding checklist; nothing client-supplied can set it.
+    /// </summary>
+    Task<bool> HasCreditedDepositAsync(Guid userId, CancellationToken cancellationToken = default);
 }

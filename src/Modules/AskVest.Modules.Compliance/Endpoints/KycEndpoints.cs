@@ -15,6 +15,30 @@ public static class KycEndpoints
             .WithSummary("Start or resume identity verification with the configured provider.")
             .WithTags("Compliance")
             .WithMetadata(new IdempotencyExemptAttribute(), new ReturnsSecretsAttribute());
+
+        group.MapGet("/kyc/status", GetKycStatusAsync)
+            .WithName("GetKycVerificationStatus")
+            .WithSummary("The caller's identity verification status, rejection category and attempt budget.")
+            .WithTags("Compliance");
+    }
+
+    private static async Task<IResult> GetKycStatusAsync(
+        HttpContext httpContext,
+        Contracts.IRealMoneyGuard guard,
+        CancellationToken cancellationToken)
+    {
+        var state = await guard.GetVerificationStateAsync(
+            DocumentEndpoints.CurrentUserId(httpContext),
+            cancellationToken);
+        return ComplianceResults.Ok(new
+        {
+            status = state.Status,
+            rejectionCode = state.RejectionCode,
+            attemptsUsed = state.AttemptsUsed,
+            attemptsRemaining = state.AttemptsRemaining,
+            decidedAt = state.DecidedAt,
+            expiresAt = state.ExpiresAt,
+        }, "Verification status retrieved.", httpContext);
     }
 
     private static async Task<IResult> StartKycAsync(

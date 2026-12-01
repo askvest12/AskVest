@@ -190,8 +190,29 @@ KYC approved, KYC rejected, screening clear, screening hit, webhook rejected.
 ## Contracts for other modules
 
 `AskVest.Modules.Compliance.Contracts` exposes `GetEligibility(userId)`
-(returning the flags and blockers) and `IsRealMoneyCountry(countryCode)`.
-Phases 6, 10 and 12 consume them. Identity is read only through
-`AskVest.Modules.Identity.Contracts.IUserDirectory`. Compliance reads
-incomplete required lessons only through
+(returning the flags and blockers), `IsRealMoneyCountry(countryCode)` and
+`IRealMoneyGuard`. Phases 6, 10, 11, 12 and 15 consume them. Identity is
+read only through `AskVest.Modules.Identity.Contracts.IUserDirectory`.
+Compliance reads incomplete required lessons only through
 `AskVest.Modules.Learning.Contracts`; it never touches Learning tables.
+
+`IRealMoneyGuard` is the single guard for real-money actions: Phases 11,
+12 and 15 call `EnsureIdentityVerifiedAsync(userId)` inside their services
+before moving money, and it fails with
+`compliance.identity_verification_required` unless the stored status is a
+live approval. `GetVerificationStateAsync` returns the derived status
+(`not_started`, `in_review`, `approved`, `rejected`, `expired`), the
+provider rejection category, attempt counts and decision/expiry times;
+`GET /api/v1/compliance/kyc/status` serves the same shape to the app. The
+status is derived on every read: an approval past `ExpiresAt` reports
+`expired`, and only the signed provider webhook path can move a profile to
+approved or rejected.
+
+`GET /api/v1/onboarding/checklist` (Portfolio module, authenticated only,
+no eligibility policy) derives the finish-setup card from real state on
+every call: `create_account` is done for any authenticated caller,
+`verify_identity` follows the guard's approved state, `add_money` requires
+a credited funding deposit and unlocks only after verification,
+`first_investment` follows the first trade journal in either book. Steps
+report `done`, `pending` or `locked` with completed/total counts; nothing
+is stored and no client input can mark a step done.

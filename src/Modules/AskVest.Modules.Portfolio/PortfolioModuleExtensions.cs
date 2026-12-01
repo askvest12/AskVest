@@ -24,6 +24,7 @@ public static class PortfolioModuleExtensions
         services.AddScoped<Services.PortfolioSummaryService>();
         services.AddScoped<Services.PortfolioPerformanceService>();
         services.AddScoped<Services.ActivityService>();
+        services.AddScoped<Services.OnboardingChecklistService>();
         services.AddSingleton<Services.PortfolioSnapshotJob>();
         services.AddHostedService(provider => provider.GetRequiredService<Services.PortfolioSnapshotJob>());
         services.AddScoped<Services.WatchlistDirectory>();

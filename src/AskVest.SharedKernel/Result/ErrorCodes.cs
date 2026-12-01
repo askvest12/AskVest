@@ -38,6 +38,7 @@ public static class ErrorCodes
     public const string ComplianceNotEligible = "compliance.not_eligible";
     public const string ComplianceConsentVersionMismatch = "compliance.consent_version_mismatch";
     public const string ComplianceKycAttemptsExhausted = "compliance.kyc_attempts_exhausted";
+    public const string ComplianceIdentityVerificationRequired = "compliance.identity_verification_required";
     public const string WebhookInvalidSignature = "webhook.invalid_signature";
     public const string WebhookStaleTimestamp = "webhook.stale_timestamp";
     public const string ServerUnexpected = "server.unexpected";

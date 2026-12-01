@@ -43,6 +43,7 @@ public static class ComplianceModuleExtensions
         services.AddScoped<Services.KycService>();
         services.AddScoped<Services.KycWebhookService>();
         services.AddScoped<Contracts.IComplianceEligibility, Services.EligibilityService>();
+        services.AddScoped<Contracts.IRealMoneyGuard, Services.RealMoneyGuard>();
         services.AddValidatorsFromAssembly(typeof(ComplianceModuleExtensions).Assembly);
 
         services.AddAuthorization(options =>

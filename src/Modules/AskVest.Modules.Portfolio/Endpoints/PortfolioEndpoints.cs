@@ -44,6 +44,45 @@ public static class PortfolioEndpoints
             .WithName($"Get{book}Portfolio")
             .WithSummary("The caller's portfolio for this book, replayed from the ledger.")
             .WithTags("Portfolio");
+
+        group.MapGet("/portfolio/summary", (HttpContext httpContext, string? currency, Services.PortfolioSummaryService summary, CancellationToken cancellationToken) =>
+                GetSummaryAsync(httpContext, currency, summary, book, cancellationToken))
+            .WithName($"Get{book}PortfolioSummary")
+            .WithSummary("The caller's portfolio home-card summary for this book.")
+            .WithTags("Portfolio");
+
+        group.MapGet("/portfolio/performance", (HttpContext httpContext, string? range, string? currency, Services.PortfolioPerformanceService performance, CancellationToken cancellationToken) =>
+                GetPerformanceAsync(httpContext, range, currency, performance, book, cancellationToken))
+            .WithName($"Get{book}PortfolioPerformance")
+            .WithSummary("Ordered portfolio value points and the contribution-adjusted change for a range.")
+            .WithTags("Portfolio");
+    }
+
+    private static async Task<IResult> GetSummaryAsync(
+        HttpContext httpContext,
+        string? currency,
+        Services.PortfolioSummaryService summary,
+        Book book,
+        CancellationToken cancellationToken)
+    {
+        var result = await summary.GetSummaryAsync(CurrentUserId(httpContext), book, currency, cancellationToken);
+        return result.IsFailure
+            ? PortfolioResults.Error(result.Error!, httpContext)
+            : PortfolioResults.Ok(result.Value, "Portfolio summary loaded.", httpContext);
+    }
+
+    private static async Task<IResult> GetPerformanceAsync(
+        HttpContext httpContext,
+        string? range,
+        string? currency,
+        Services.PortfolioPerformanceService performance,
+        Book book,
+        CancellationToken cancellationToken)
+    {
+        var result = await performance.GetPerformanceAsync(CurrentUserId(httpContext), book, range, currency, cancellationToken);
+        return result.IsFailure
+            ? PortfolioResults.Error(result.Error!, httpContext)
+            : PortfolioResults.Ok(result.Value, "Portfolio performance loaded.", httpContext);
     }
 
     private static async Task<IResult> GetPortfolioAsync(

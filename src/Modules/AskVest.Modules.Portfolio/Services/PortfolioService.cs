@@ -316,7 +316,7 @@ internal sealed class PortfolioService(
             $"SELECT pg_advisory_xact_lock(hashtext({key}))", cancellationToken);
     }
 
-    private async Task<List<LedgerMovement>> LoadMovementsAsync(
+    internal async Task<List<LedgerMovement>> LoadMovementsAsync(
         Guid userId,
         Book book,
         CancellationToken cancellationToken)
@@ -335,7 +335,7 @@ internal sealed class PortfolioService(
         return movements;
     }
 
-    private static List<LedgerMovement> AfterLatestReset(List<LedgerMovement> movements)
+    internal static List<LedgerMovement> AfterLatestReset(List<LedgerMovement> movements)
     {
         var lastReset = -1;
         for (var index = 0; index < movements.Count; index++)
@@ -356,7 +356,7 @@ internal sealed class PortfolioService(
         return movements.Skip(lastReset + 1).ToList();
     }
 
-    private async Task<Dictionary<string, AssetKind>> LoadAssetKindsAsync(
+    internal async Task<Dictionary<string, AssetKind>> LoadAssetKindsAsync(
         IReadOnlyList<string> assetCodes,
         CancellationToken cancellationToken)
     {

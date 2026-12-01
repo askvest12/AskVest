@@ -23,6 +23,12 @@ public interface ILedger
     Task<LedgerAssetInfo?> GetAssetInfoAsync(string assetCode, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// User ids with any journal activity in the book, used by scheduled
+    /// per-user jobs such as portfolio snapshots.
+    /// </summary>
+    Task<Result<IReadOnlyList<Guid>>> GetActiveUserIdsAsync(Book book, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Per-asset totals across user available, user held and system fees
     /// accounts in the given book. Used by the wallets reserves check to
     /// compare ledger ownership with custody holdings.

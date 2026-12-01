@@ -20,6 +20,11 @@ public static class PortfolioModuleExtensions
 
         services.AddScoped<Services.PortfolioService>();
         services.AddScoped<Contracts.IPortfolio>(provider => provider.GetRequiredService<Services.PortfolioService>());
+        services.AddScoped<Services.PortfolioSnapshotService>();
+        services.AddScoped<Services.PortfolioSummaryService>();
+        services.AddScoped<Services.PortfolioPerformanceService>();
+        services.AddSingleton<Services.PortfolioSnapshotJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<Services.PortfolioSnapshotJob>());
         services.AddScoped<Services.WatchlistDirectory>();
         services.AddScoped<AskVest.Modules.MarketData.Contracts.IWatchlistDirectory>(
             provider => provider.GetRequiredService<Services.WatchlistDirectory>());

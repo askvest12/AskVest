@@ -1,0 +1,228 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a22f0f9e427fc9a73956cb8e610d52"}
+
+=== signup + verify + login ===
+>>> POST /api/v1/auth/sign-up  Idempotency-Key: p7-signup-1796085882
+>>> body: {"email":"portfolio-1796085882@smoke.test","password":"CorrectHorseSmoke9"}
+<<< 200
+{"success":true,"message":"If this email can be verified, a verification code has been sent.","data":null,"error":null,"correlationId":"01a22f0f9e7b78a181078d175edc3541"}
+
+>>> POST /api/v1/auth/verify-email  Idempotency-Key: p7-verify-1796085882
+>>> body: {"email":"portfolio-1796085882@smoke.test","code":"827946"}
+<<< 200
+{"success":true,"message":"Email verified.","data":null,"error":null,"correlationId":"01a22f0fb2b87dc5ba083f0c359a49c1"}
+
+>>> login ok, token acquired
+=== eligibility: accept practice documents + country ===
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false}]},"error":null,"correlationId":"01a22f0fbb887b69be3da430df1d96a6"}
+
+>>> POST /api/v1/compliance/consents  Idempotency-Key: p7-consents-1796085882
+>>> body: {"documents": [{"type": "terms", "version": "dev-1", "sha256": "3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a"}, {"type": "privacy", "version": "dev-1", "sha256": "7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115"}]}
+<<< 200
+{"success":true,"message":"Consents recorded.","data":null,"error":null,"correlationId":"01a22f0fbdd278e79542988b47befb55"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p7-country-1796085882
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a22f0fbf05734dbb0ada05c4ff1aa1"}
+
+>>> GET /api/v1/compliance/eligibility
+<<< 200
+{"success":true,"message":"Eligibility retrieved.","data":{"practiceAllowed":true,"realAllowed":false,"kycStatus":"NotStarted","blockers":{"practice":[],"real":[{"code":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"code":"kyc_required","message":"Identity verification has not been started."},{"code":"learning_required","message":"Complete the required lessons: what-you-own."}]}},"error":null,"correlationId":"01a22f0fc0437d318f3781b4a93a5862"}
+
+=== summary before account exists (empty state) ===
+>>> GET /api/v1/practice/portfolio/summary
+<<< 200
+{"success":true,"message":"Portfolio summary loaded.","data":{"book":"practice","asOf":"2026-12-01T00:44:51.4974940Z","currency":"USD","balance":"0","includesCash":true,"empty":true,"partial":false,"todayChange":null,"totalInvested":"0","currentValue":"0","cashValue":"0","unrealizedGain":"0","unrealizedGainPercent":null,"realizedGain":"0","flags":["no_previous_close"]},"error":null,"correlationId":"01a22f0fc165765e929075f8e6174cc8"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1w
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1w","asOf":"2026-12-01T00:44:51.7089420Z","currency":"USD","points":[],"change":null,"partialHistory":false,"historyFrom":null,"empty":true,"flags":[]},"error":null,"correlationId":"01a22f0fc2327775bb6c40aa2acb0d09"}
+
+=== market data scenario + instrument ===
+>>> POST /api/v1/diagnostics/marketdata-scenario  Idempotency-Key: p7-scenario-1796085882
+>>> body: {"scenario":"normal"}
+<<< 200
+{"success":true,"message":"Scenario set and one poll cycle ran.","data":{"applied":true,"polled":true},"error":null,"correlationId":"01a22f0fc2f07b05868f50b3103eb335"}
+
+>>> GET /api/v1/marketdata/explore?limit=10
+<<< 200
+{"success":true,"message":"Instruments loaded.","data":{"items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-aapl","price":"79.430000000000000000","currency":"USD","asOf":"2026-12-01T00:44:51.8632520Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"79.300000000000000000","dailyChange":"0.130000000000000000","dailyChangePercent":"0.1639"}},{"instrumentId":"sample-global-etf","symbol":"SGETF","name":"Sample Global Equity ETF (fictional)","kind":"etf","exchange":"NYSE","countryOfListing":"US","quoteCurrency":"USD","sector":"Diversified","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-global-etf","price":"87.170000000000000000","currency":"USD","asOf":"2026-12-01T00:44:51.8632520Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"87.100000000000000000","dailyChange":"0.070000000000000000","dailyChangePercent":"0.0804"}},{"instrumentId":"sample-hostile-fixture","symbol":"SHFX","name":"Sample Hostile Fixture Corp (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-hostile-fixture","price":"42.700000000000000000","currency":"USD","asOf":"2026-12-01T00:44:51.8632520Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"42.600000000000000000","dailyChange":"0.100000000000000000","dailyChangePercent":"0.2347"}},{"instrumentId":"sample-nvda","symbol":"SNVDA","name":"SampleNvda Corporation (fictional)","kind":"stock","exchange":"NASDAQ","countryOfListing":"US","quoteCurrency":"USD","sector":"Technology","logoLink":null,"tokenized":null,"watched":false,"price":{"instrumentId":"sample-nvda","price":"31.760000000000000000","currency":"USD","asOf":"2026-12-01T00:44:51.8632520Z","ageSeconds":0,"session":"regular","label":"live","usableForExecution":true,"source":"AskVest Demo Feed","previousClose":"31.700000000000000000","dailyChange":"0.060000000000000000","dailyChangePercent":"0.1893"}}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a22f0fc3707f1aa1e7939b21d17995"}
+
+>>> instrument: sample-aapl
+=== practice account (10000 credit grant) ===
+>>> POST /api/v1/practice/account  Idempotency-Key: p7-account-1796085882
+>>> body: {}
+<<< 200
+{"success":true,"message":"Practice account ready.","data":{"started":true,"cash":"10000","resetCount":0,"resetsLeftInWindow":3,"nextResetAt":"2026-12-01T00:44:55.9165650Z"},"error":null,"correlationId":"01a22f0fc48a735babaad40add2e2169"}
+
+>>> GET /api/v1/practice/portfolio/summary
+<<< 200
+{"success":true,"message":"Portfolio summary loaded.","data":{"book":"practice","asOf":"2026-12-01T00:44:53.0627109Z","currency":"USD","balance":"10000.00","includesCash":true,"empty":false,"partial":false,"todayChange":null,"totalInvested":"0","currentValue":"0","cashValue":"10000.00","unrealizedGain":"0","unrealizedGainPercent":null,"realizedGain":"0","flags":["no_previous_close"]},"error":null,"correlationId":"01a22f0fc7a273dbac6a9632da182ed3"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1d
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1d","asOf":"2026-12-01T00:44:53.1309338Z","currency":"USD","points":[{"at":"2026-12-01T00:44:53.1309338Z","value":"10000.00"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fc7f870008598124b4032d33a"}
+
+=== buy 100 USD of sample-aapl ===
+>>> POST /api/v1/practice/orders  Idempotency-Key: p7-buy-1-1796085882
+>>> body: {"instrumentId":"sample-aapl","side":"buy","type":"market","amount":"100"}
+<<< 200
+{"success":true,"message":"Practice order placed.","data":{"id":"01a22f0f-c900-7410-bc75-17f8fe3f67c7","instrumentId":"sample-aapl","side":"buy","type":"market","state":"filled","requestedAmount":"100","requestedQuantity":null,"sellAll":false,"stopPrice":null,"filledQuantity":"1.25897","fillPrice":"79.43","cashAmount":"100.499987","fee":"0.5","realizedGain":null,"priceAsOf":"2026-12-01T00:44:51.8632520Z","priceLabel":"live","priceSession":"regular","cancelReason":null,"createdAt":"2026-12-01T00:44:53.4817056Z","filledAt":"2026-12-01T00:44:53.4817056Z","cancelledAt":null},"error":null,"correlationId":"01a22f0fc84f7a66a999603da1b414ce"}
+
+=== summary after buy (invested, value, unrealized, cash) ===
+>>> GET /api/v1/practice/portfolio/summary
+<<< 200
+{"success":true,"message":"Portfolio summary loaded.","data":{"book":"practice","asOf":"2026-12-01T00:44:54.0068453Z","currency":"USD","balance":"9999.50","includesCash":true,"empty":false,"partial":false,"todayChange":null,"totalInvested":"100.50","currentValue":"100.00","cashValue":"9899.50","unrealizedGain":"-0.50","unrealizedGainPercent":"-0.50","realizedGain":"0","flags":["no_previous_close"]},"error":null,"correlationId":"01a22f0fcb3e727b8cfc650246bf37cc"}
+
+>>> GET /api/v1/practice/portfolio/summary?currency=NGN
+<<< 200
+{"success":true,"message":"Portfolio summary loaded.","data":{"book":"practice","asOf":"2026-12-01T00:44:54.1014097Z","currency":"NGN","balance":"15999200.00","includesCash":true,"empty":false,"partial":false,"todayChange":null,"totalInvested":"160800.00","currentValue":"160000.00","cashValue":"15839200.00","unrealizedGain":"-800.00","unrealizedGainPercent":"-0.50","realizedGain":"0","flags":["no_previous_close"]},"error":null,"correlationId":"01a22f0fcba777fe9854fc7aba57b9ed"}
+
+>>> GET /api/v1/practice/portfolio/summary?currency=XXX
+<<< 400
+{"success":false,"message":"The display currency is not supported.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a22f0fcc0d77188490b27806d80d4c"}
+
+=== sell half the position ===
+>>> GET /api/v1/practice/positions
+<<< 200
+{"success":true,"message":"Practice positions loaded.","data":{"cash":"9899.500013","items":[{"instrumentId":"sample-aapl","symbol":"SAPL","name":"SampleApple Incorporated (fictional)","availableQuantity":"1.25897","heldQuantity":"0","price":"79.43","priceLabel":"live","marketValue":"100.00","averageCost":"79.82715","costBasis":"100.499987","unrealizedGain":"-0.5","unrealizedGainPercent":"-0.497513","realizedGain":"0","sparkline":["79.53","79.48","79.36","79.53","79.54","79.52","79.37","79.4","79.54","79.37","79.38","79.55","79.38","79.42","79.46","79.48","79.31","79.36","79.32","79.34","79.34","79.51","79.49","79.39","79.45","79.41","79.31","79.36","79.48","79.42","79.47","79.34","79.42","79.35","79.52","79.5","79.39","79.45","79.31","79.36"]}]},"error":null,"correlationId":"01a22f0fcc6c754b93a5dcf8d50fc109"}
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json; print(json.load(open('/tmp/askvest-resp.json'))['data']['items'][0]['quantity'])
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+KeyError: 'quantity'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    print(float('')/2)
+          ~~~~~^^^^
+ValueError: could not convert string to float: ''
+>>> POST /api/v1/practice/orders  Idempotency-Key: p7-sell-1-1796085882
+>>> body: {"instrumentId":"sample-aapl","side":"sell","type":"market","quantity":""}
+<<< 422
+{"success":false,"message":"The order is not valid: a sell requires exactly one of quantity or sellAll.","data":null,"error":{"code":"practice.order_invalid","details":[{"field":"reason","message":"a sell requires exactly one of quantity or sellAll"}]},"correlationId":"01a22f0fd30e7277b0cc4f9629d741cc"}
+
+>>> GET /api/v1/practice/portfolio/summary
+<<< 200
+{"success":true,"message":"Portfolio summary loaded.","data":{"book":"practice","asOf":"2026-12-01T00:44:56.1044778Z","currency":"USD","balance":"9999.50","includesCash":true,"empty":false,"partial":false,"todayChange":null,"totalInvested":"100.50","currentValue":"100.00","cashValue":"9899.50","unrealizedGain":"-0.50","unrealizedGainPercent":"-0.50","realizedGain":"0","flags":["no_previous_close"]},"error":null,"correlationId":"01a22f0fd3817480b8d1620b8cfec13c"}
+
+=== performance ranges ===
+>>> GET /api/v1/practice/portfolio/performance?range=1d
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1d","asOf":"2026-12-01T00:44:56.1743251Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.1743251Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd3da75349ed4d6d49677d629"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1w
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1w","asOf":"2026-12-01T00:44:56.2688081Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.2688081Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd43b72cca3d56189532f133e"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1m
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1m","asOf":"2026-12-01T00:44:56.3725677Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.3725677Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd4a27e249b4f1e9f93501a07"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=3m
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"3m","asOf":"2026-12-01T00:44:56.4615583Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.4615583Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd4fc72889925d33fbddbfa52"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1y
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1y","asOf":"2026-12-01T00:44:56.5537209Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.5537209Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd55875a8b97f231a3b0352ee"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=all
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"all","asOf":"2026-12-01T00:44:56.6513880Z","currency":"USD","points":[{"at":"2026-12-01T00:44:56.6513880Z","value":"9999.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd5b77ef1bf9dd2adff74361a"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=2y
+<<< 400
+{"success":false,"message":"The performance range is not recognized.","data":null,"error":{"code":"validation.failed","details":null},"correlationId":"01a22f0fd6247647bfbe25c6864f2b1a"}
+
+>>> GET /api/v1/practice/portfolio/performance?range=1m&currency=GHS
+<<< 200
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1m","asOf":"2026-12-01T00:44:56.8237490Z","currency":"GHS","points":[{"at":"2026-12-01T00:44:56.8237490Z","value":"149992.50"}],"change":null,"partialHistory":true,"historyFrom":null,"empty":false,"flags":["no_snapshot_history"]},"error":null,"correlationId":"01a22f0fd66474178229a0a36b78f06a"}
+
+=== real book isolation: practice-only user has no real eligibility ===
+>>> GET /api/v1/real/portfolio/summary
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQF8GUKI24T:00000001"}
+
+=== done ===
+
+=== continuation: seeded eod snapshot + sell half (manual) ===
+>>> psql: INSERT INTO portfolio.portfolio_snapshots ... kind='eod' slot='2026-11-30' total_value=0 (simulated yesterday close)
+
+>>> GET /api/v1/practice/portfolio/summary  (after eod seed, before sell)
+{
+    "success": true,
+    "message": "Portfolio summary loaded.",
+    "data": {
+        "book": "practice",
+        "asOf": "2026-12-01T00:46:02.5114315Z",
+        "currency": "USD",
+        "balance": "9999.13",
+        "includesCash": true,
+        "empty": false,
+        "partial": false,
+        "todayChange": {
+            "amount": "-0.87",
+            "percent": "-0.01"
+        },
+        "totalInvested": "50.25",
+        "currentValue": "49.94",
+        "cashValue": "9949.19",
+        "unrealizedGain": "-0.31",
+        "unrealizedGainPercent": "-0.62",
+        "realizedGain": "-0.56",
+        "flags": []
+    },
+    "error": null,
+    "correlationId": "01a22f10d6dd74109f96674e0ef13eb5"
+}
+
+>>> POST /api/v1/practice/orders sell 0.629485 sample-aapl (idempotency p7-sell-manual-1)
+<<< 200 filled, realizedGain -0.562633, fee 0.249685 (see order record above)
+
+>>> GET /api/v1/practice/portfolio/summary  (after partial sell)
+{
+    "success": true,
+    "message": "Portfolio summary loaded.",
+    "data": {
+        "book": "practice",
+        "asOf": "2026-12-01T00:46:02.8092056Z",
+        "currency": "USD",
+        "balance": "9999.13",
+        "includesCash": true,
+        "empty": false,
+        "partial": false,
+        "todayChange": {
+            "amount": "-0.87",
+            "percent": "-0.01"
+        },
+        "totalInvested": "50.25",
+        "currentValue": "49.94",
+        "cashValue": "9949.19",
+        "unrealizedGain": "-0.31",
+        "unrealizedGainPercent": "-0.62",
+        "realizedGain": "-0.56",
+        "flags": []
+    },
+    "error": null,
+    "correlationId": "01a22f10d806741e90c87352490d6dc6"
+}
+
+=== snapshot job + intraday performance (after Portfolio__SnapshotIntervalMinutes=5 recreate) ===
+>>> psql: SELECT kind, count(*), max(created_at) FROM portfolio.portfolio_snapshots GROUP BY kind;
+   intraday | 149 | 2026-12-01 00:59:57 (three 5-minute cycles captured)
+
+>>> psql: this user's intraday rows
+   slot 00:45 total=9999.17 cash=9949.19 holdings=49.98
+   slot 00:55 total=9999.23 cash=9949.19 holdings=50.04
+
+>>> GET /api/v1/practice/portfolio/performance?range=1d
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1d","asOf":"2026-12-01T01:04:11.7775093Z","currency":"USD","points":[{"at":"2026-12-01T00:45:00.0000000Z","value":"9999.17"},{"at":"2026-12-01T00:55:00.0000000Z","value":"9999.23"},{"at":"2026-12-01T01:04:11.7775093Z","value":"9999.23"}],"change":{"amount":"0.06","percent":"0.00"},"partialHistory":true,"historyFrom":"2026-12-01T00:45:00.0000000Z","empty":false,"flags":[]},"error":null,"correlationId":"01a22f2175e7720b941cce725eb77220"}
+>>> GET /api/v1/practice/portfolio/performance?range=1w
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"1w","asOf":"2026-12-01T01:04:11.8825195Z","currency":"USD","points":[{"at":"2026-11-30T22:00:00.0000000Z","value":"0.00"},{"at":"2026-12-01T01:04:11.8825195Z","value":"9999.23"}],"change":{"amount":"-0.77","percent":"-0.01"},"partialHistory":true,"historyFrom":"2026-11-30T00:00:00.0000000Z","empty":false,"flags":[]},"error":null,"correlationId":"01a22f21764f705d838c769a9e393c5e"}
+>>> GET /api/v1/practice/portfolio/performance?range=all
+{"success":true,"message":"Portfolio performance loaded.","data":{"book":"practice","range":"all","asOf":"2026-12-01T01:04:11.9848397Z","currency":"USD","points":[{"at":"2026-11-30T22:00:00.0000000Z","value":"0.00"},{"at":"2026-12-01T01:04:11.9848397Z","value":"9999.23"}],"change":{"amount":"-0.77","percent":"-0.01"},"partialHistory":false,"historyFrom":"2026-11-30T00:00:00.0000000Z","empty":false,"flags":[]},"error":null,"correlationId":"01a22f2176b37554be9294c69d63cf3d"}

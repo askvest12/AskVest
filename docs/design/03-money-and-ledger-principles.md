@@ -275,6 +275,41 @@ Practice asset codes start with `P.` (for example `P.NVDA`) and are registered l
 
 Practice order-level reads (positions, realized gain on a sell) replay the user's filled `practice_orders` since the latest `practice.reset` event with the same weighted average cost method, so the order surface and the ledger-derived portfolio always agree.
 
+## Portfolio summary, performance and snapshots
+
+The headline balance includes uninvested cash (`includesCash: true` on the
+summary response); summary, performance points and holdings all value the
+same replayed portfolio, so holdings value plus cash always equals the
+headline. Definitions, applied identically in both books: total invested is
+the cost basis of currently held units, current value is their market value,
+unrealized gain is current value minus cost basis (percent of cost basis),
+and realized gain is the sum of gains locked in by sales. Deposits and
+withdrawals are never returns.
+
+Today's change compares the live total against the latest `eod` snapshot
+before today and subtracts the net external cash flow inside that window:
+journals whose reason is deposit, withdrawal, deposit reversal or practice
+credit grant (plus reversals of those journals), counting only rows in the
+configured cash-equivalent assets so a deposit in a currency the book does
+not value cannot distort the figure. A practice reset inside the window
+moves cash and positions to system accounts, so contribution math cannot
+adjust for it: the response carries `reset_in_window` (summary) or
+`reset_in_range` (performance) and no change figure is reported.
+
+`portfolio.portfolio_snapshots` stores one row per user, book, kind and slot.
+The snapshot job captures an `intraday` upsert per interval bucket and one
+`eod` row per UTC day at the first capture after
+`Portfolio:SnapshotEodHourUtc`, under a session advisory lock so only one
+instance works. Performance ranges read these points: `1d` uses intraday
+slots, `1w`, `1m`, `3m`, `1y` and `all` use eod slots, and the final point is
+always the live value. The range change applies the same contribution math
+over the window. Missing history returns a short series with
+`partialHistory` or the `no_snapshot_history` flag rather than invented
+points; an account with no ledger movements returns `empty` with zero
+values and no gain figures. All stored values are USD and convert to the
+requested display currency at read time through the Phase 3 `DisplayFx`
+rates.
+
 ## Posting transaction
 
 ```mermaid

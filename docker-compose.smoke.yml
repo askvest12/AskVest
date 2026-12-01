@@ -110,6 +110,8 @@ services:
       Wallets__Custody__Routes__0__Provider: "fake"
       Wallets__Custody__Routes__1__ChainId: "eip155:17000"
       Wallets__Custody__Routes__1__Provider: "fake"
+      Wallets__Custody__Routes__2__ChainId: "stellar:testnet"
+      Wallets__Custody__Routes__2__Provider: "fake"
       Wallets__Screening__Provider: "fake"
       Funding__Providers__0__Key: "fake"
       Funding__Providers__0__Adapter: "fake"

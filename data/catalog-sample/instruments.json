@@ -24,7 +24,9 @@
           "ledgerAssetCode": "SMPNVDA1",
           "status": "listed",
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders of this sample token claim a notional share in SampleNvda Corporation.",
@@ -36,7 +38,9 @@
           "votingRights": true,
           "votingNote": "Token holders may vote on issuer matters through the sample portal.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.10% annual issuer fee (sample)"],
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -44,7 +48,12 @@
             "Sample risk: smart contract and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/nvda",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -60,7 +69,9 @@
           "status": "suspended",
           "everListed": true,
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in SampleNvda Corporation (suspended sample).",
@@ -72,7 +83,9 @@
           "votingRights": true,
           "votingNote": "Voting is suspended while the token is suspended.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.10% annual issuer fee (sample)"],
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -80,7 +93,12 @@
             "Sample risk: smart contract and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/nvda-s",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -96,7 +114,9 @@
           "status": "delisted",
           "everListed": true,
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in SampleNvda Corporation (delisted sample).",
@@ -116,7 +136,56 @@
             "Sample risk: exit depends on issuer redemption capacity."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/nvda-d",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
+          "reviewedAt": "2026-01-15T00:00:00Z",
+          "reviewExpiresAt": "2027-01-15T00:00:00Z",
+          "reviewerLabel": "sample-reviewer"
+        },
+        {
+          "issuerId": "sample-issuer-north",
+          "chainId": "stellar:testnet",
+          "standard": "classic",
+          "address": "GAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPSABOV",
+          "symbol": "SNVDA-X",
+          "decimals": 7,
+          "ledgerAssetCode": "SMPNVDA5",
+          "status": "listed",
+          "gatewayKey": "sample-gateway-evm-a",
+          "schedule": {
+            "kind": "always"
+          },
+          "externalTransfers": "allowed",
+          "claimType": "direct_share_claim",
+          "claimDescription": "Holders of this sample token claim a notional share in SampleNvda Corporation.",
+          "backingDescription": "Each token is backed one to one by a custodied share of the fictional issuer.",
+          "custodianDescription": "Shares are held by a fictional regulated custodian for sample purposes.",
+          "redemptionDescription": "Holders may redeem tokens for the underlying share during issuer windows.",
+          "dividendPolicy": "distributed",
+          "dividendNote": "Dividends are passed through to token holders when declared.",
+          "votingRights": true,
+          "votingNote": "Token holders may vote on issuer matters through the sample portal.",
+          "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
+          "noIssuerFees": false,
+          "riskStatements": [
+            "Sample risk: this is fictional data and not a real investment.",
+            "Sample risk: tokenized stocks can lose value.",
+            "Sample risk: smart contract and issuer risk apply."
+          ],
+          "disclosureDocumentLink": "https://example.com/sample/disclosures/nvda",
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -146,7 +215,9 @@
           "ledgerAssetCode": "SMPSAPL1",
           "status": "draft",
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "not_supported",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in SampleApple Incorporated (draft).",
@@ -158,7 +229,9 @@
           "votingRights": false,
           "votingNote": "No voting rights while in draft.",
           "transferRestrictions": "Transfers are restricted until listing.",
-          "issuerFees": ["Issuer fees to be confirmed (sample)"],
+          "issuerFees": [
+            "Issuer fees to be confirmed (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -166,7 +239,12 @@
             "Sample risk: terms may change before listing."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/apl",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewerLabel": "sample-reviewer"
         },
         {
@@ -180,7 +258,9 @@
           "status": "listed",
           "everListed": true,
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in SampleApple Incorporated (expired review sample).",
@@ -192,7 +272,9 @@
           "votingRights": true,
           "votingNote": "Token holders may vote on issuer matters through the sample portal.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.10% annual issuer fee (sample)"],
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -200,7 +282,12 @@
             "Sample risk: smart contract and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/apl-e",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2025-06-01T00:00:00Z",
           "reviewExpiresAt": "2026-06-01T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -216,7 +303,9 @@
           "status": "listed",
           "everListed": true,
           "gatewayKey": "sample-gateway-evm-b",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in SampleApple Incorporated (disabled chain sample).",
@@ -228,7 +317,9 @@
           "votingRights": true,
           "votingNote": "Token holders may vote on issuer matters through the sample portal.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.10% annual issuer fee (sample)"],
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -236,7 +327,12 @@
             "Sample risk: smart contract and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/apl-h",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -265,7 +361,9 @@
           "ledgerAssetCode": "SMPETF1",
           "status": "listed",
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "fund_unit_claim",
           "claimDescription": "Holders claim a notional unit in the Sample Global Equity ETF.",
@@ -277,7 +375,9 @@
           "votingRights": false,
           "votingNote": "ETF holders have no direct voting rights.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.20% annual fund fee (sample)"],
+          "issuerFees": [
+            "0.20% annual fund fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -285,7 +385,9 @@
             "Sample risk: market and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/etf",
-          "allowedCountries": ["US"],
+          "allowedCountries": [
+            "US"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -301,7 +403,9 @@
           "status": "listed",
           "everListed": true,
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "allowed",
           "claimType": "fund_unit_claim",
           "claimDescription": "Holders claim a notional unit in the Sample Global Equity ETF (suspended issuer sample).",
@@ -313,7 +417,9 @@
           "votingRights": false,
           "votingNote": "ETF holders have no direct voting rights.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.20% annual fund fee (sample)"],
+          "issuerFees": [
+            "0.20% annual fund fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -321,7 +427,12 @@
             "Sample risk: market and issuer risk apply."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/etf-x",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"
@@ -350,7 +461,9 @@
           "ledgerAssetCode": "SMPHFX1",
           "status": "listed",
           "gatewayKey": "sample-gateway-evm-a",
-          "schedule": { "kind": "always" },
+          "schedule": {
+            "kind": "always"
+          },
           "externalTransfers": "not_supported",
           "claimType": "direct_share_claim",
           "claimDescription": "Holders claim a notional share in Sample Hostile Fixture Corp.",
@@ -362,7 +475,9 @@
           "votingRights": false,
           "votingNote": "Token holders have no voting rights.",
           "transferRestrictions": "Transfers are permitted only to allowlisted sample wallets.",
-          "issuerFees": ["0.10% annual issuer fee (sample)"],
+          "issuerFees": [
+            "0.10% annual issuer fee (sample)"
+          ],
           "noIssuerFees": false,
           "riskStatements": [
             "Sample risk: this is fictional data and not a real investment.",
@@ -370,7 +485,12 @@
             "Sample risk: the description field intentionally contains a hostile instruction for testing."
           ],
           "disclosureDocumentLink": "https://example.com/sample/disclosures/hostile",
-          "allowedCountries": ["US", "GB", "NG", "KE"],
+          "allowedCountries": [
+            "US",
+            "GB",
+            "NG",
+            "KE"
+          ],
           "reviewedAt": "2026-01-15T00:00:00Z",
           "reviewExpiresAt": "2027-01-15T00:00:00Z",
           "reviewerLabel": "sample-reviewer"

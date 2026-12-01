@@ -85,6 +85,7 @@ Pattern `^[a-z]+(_[a-z]+)*(\.[a-z]+(_[a-z]+)*)+$`.
 | `learning.quiz_required` | 422 | Lesson has a quiz; complete it through `quiz-attempts` instead |
 | `portfolio.watchlist_full` | 422 | Watchlist is at its maximum size |
 | `assistant.unavailable` | 503 | Assistant disabled, provider error, timeout or malformed model output after retry; fail closed |
+| `assistant.budget_exceeded` | 429 | The caller's rolling 24-hour assistant token budget is spent; Retry-After is set |
 | `trading.not_available` | 422 | Quote refused; details list the catalog blocker codes or the closed-market reason |
 | `trading.order_invalid` | 422 | Order fails validation; details name the reason (below minimum, above maximum, daily limit, too many open orders, quantity scale) |
 | `trading.quote_unavailable` | 503 | Gateway failure or the price deviation guard refused the quote |

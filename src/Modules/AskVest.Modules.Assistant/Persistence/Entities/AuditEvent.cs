@@ -14,6 +14,7 @@ public sealed class AuditEvent
     public const string OutcomeToolRejected = "tool_rejected";
     public const string OutcomeCitationRejected = "citation_rejected";
     public const string OutcomeNumericRegenerated = "numeric_regenerated";
+    public const string OutcomeSafetyRefusal = "safety_refusal";
 
     public Guid Id { get; set; }
 

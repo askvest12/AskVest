@@ -11,8 +11,8 @@ public sealed class AssistantContentLoaderTests
     {
         var root = RepositoryRoot();
         var promptPath = Path.Combine(root, "src", "Modules", "AskVest.Modules.Assistant", "Content", "system-prompt.md");
-        var (text, version) = AssistantContentLoader.LoadPrompt(promptPath, "prompt-1");
-        version.ShouldBe("prompt-1");
+        var (text, version) = AssistantContentLoader.LoadPrompt(promptPath, "prompt-2");
+        version.ShouldBe("prompt-2");
         text.ShouldContain("research assistant");
 
         var cases = AssistantContentLoader.LoadEvaluationSet(

@@ -60,6 +60,8 @@ internal static class AssistantTestSetup
         int? retentionDays = null,
         bool probesEnabled = true,
         bool assistantEnabled = true,
+        int? dailyUserTokenBudget = null,
+        int? dailyGlobalTokenBudget = null,
         Action<IServiceCollection>? configureServices = null)
     {
         // The learning snapshot binds before in-memory test settings apply, so
@@ -75,6 +77,15 @@ internal static class AssistantTestSetup
             ["Assistant:MessageTimeBudgetSeconds"] = "10",
             ["Assistant:Enabled"] = assistantEnabled ? "true" : "false",
         };
+        if (dailyUserTokenBudget is not null)
+        {
+            settings["Assistant:DailyUserTokenBudget"] = dailyUserTokenBudget.Value.ToString();
+        }
+
+        if (dailyGlobalTokenBudget is not null)
+        {
+            settings["Assistant:DailyGlobalTokenBudget"] = dailyGlobalTokenBudget.Value.ToString();
+        }
         if (retentionDays is not null)
         {
             settings["Assistant:ConversationRetentionDays"] = retentionDays.Value.ToString();

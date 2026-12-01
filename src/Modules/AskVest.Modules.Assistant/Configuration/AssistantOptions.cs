@@ -16,7 +16,7 @@ public sealed class AssistantOptions
     public string Model { get; set; } = "fake-1";
 
     /// <summary>Version of the system prompt; recorded as PolicyVersion.</summary>
-    public string PolicyVersion { get; set; } = "prompt-1";
+    public string PolicyVersion { get; set; } = "prompt-2";
 
     [Range(1, 3650)]
     public int ConversationRetentionDays { get; set; } = 90;
@@ -47,6 +47,14 @@ public sealed class AssistantOptions
 
     [Range(1, 100_000)]
     public int MessagesPerDay { get; set; } = 100;
+
+    /// <summary>Total model tokens one user may consume in a rolling 24 hours.</summary>
+    [Range(1, 50_000_000)]
+    public int DailyUserTokenBudget { get; set; } = 200_000;
+
+    /// <summary>Total model tokens across all users in a rolling 24 hours; crossing it fails closed and alerts operators.</summary>
+    [Range(1, 50_000_000)]
+    public int DailyGlobalTokenBudget { get; set; } = 2_000_000;
 
     [Range(1, 500)]
     public int AuditBatchSize { get; set; } = 500;

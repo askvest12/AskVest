@@ -13,6 +13,8 @@ namespace AskVest.Modules.Assistant.Endpoints;
 
 public static class AssistantEndpoints
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public static void Map(RouteGroupBuilder api, bool probesEnabled)
     {
         var group = api.MapGroup("/assistant")
@@ -32,10 +34,19 @@ public static class AssistantEndpoints
             .WithName("GetAssistantConversation")
             .WithSummary("One of the caller's conversations with its messages in order.");
 
+        group.MapDelete("/conversations", DeleteAllConversationsAsync)
+            .WithName("DeleteAllAssistantConversations")
+            .WithSummary("Delete all of the caller's conversations and messages. Audit events remain. Exempt from idempotency storage: deleting twice is harmless because a second call finds nothing to delete.")
+            .WithMetadata(new IdempotencyExemptAttribute());
+
         group.MapDelete("/conversations/{conversationId:guid}", DeleteConversationAsync)
             .WithName("DeleteAssistantConversation")
             .WithSummary("Delete a conversation and its messages. Audit events remain. Exempt from idempotency storage: deleting twice is harmless because a missing conversation answers resource.not_found.")
             .WithMetadata(new IdempotencyExemptAttribute());
+
+        group.MapGet("/messages/{messageId:guid}/stream", StreamMessageAsync)
+            .WithName("StreamAssistantMessage")
+            .WithSummary("Stream a stored assistant reply as server-sent events. Only policy-vetted stored answers stream; the model is never streamed raw.");
 
         if (probesEnabled)
         {
@@ -173,6 +184,84 @@ public static class AssistantEndpoints
             : AssistantResults.Error(
                 new Error(ErrorCodes.ResourceNotFound, "The conversation was not found.", ErrorType.NotFound),
                 httpContext);
+    }
+
+    private static async Task<IResult> DeleteAllConversationsAsync(
+        HttpContext httpContext,
+        AssistantChatService chat,
+        CancellationToken cancellationToken)
+    {
+        var deleted = await chat.DeleteAllConversationsAsync(
+            CurrentUserId(httpContext), cancellationToken);
+        return AssistantResults.Ok(
+            new { deleted }, "Conversations deleted.", httpContext);
+    }
+
+    private static async Task<IResult> StreamMessageAsync(
+        HttpContext httpContext,
+        AssistantChatService chat,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var stored = await chat.GetAssistantMessageAsync(
+            CurrentUserId(httpContext), messageId, cancellationToken);
+        if (stored is null)
+        {
+            return AssistantResults.Error(
+                new Error(ErrorCodes.ResourceNotFound, "The message was not found.", ErrorType.NotFound),
+                httpContext);
+        }
+
+        var response = httpContext.Response;
+        response.StatusCode = StatusCodes.Status200OK;
+        response.ContentType = "text/event-stream";
+        response.Headers.CacheControl = "no-cache";
+        response.Headers["X-Accel-Buffering"] = "no";
+
+        var options = httpContext.RequestServices
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<Configuration.AssistantOptions>>()
+            .Value;
+
+        await WriteEventAsync(response, "meta", new
+        {
+            messageId = stored.Id,
+            policyOutcome = stored.PolicyOutcome,
+            disclosure = options.DisclosureLine,
+        }, cancellationToken);
+
+        foreach (var chunk in ChunkText(stored.Text))
+        {
+            await WriteEventAsync(response, "delta", new { text = chunk }, cancellationToken);
+        }
+
+        await WriteEventAsync(response, "done", new
+        {
+            citations = stored.Citations,
+            factCards = stored.FactCards,
+            actions = stored.Actions,
+        }, cancellationToken);
+
+        return Results.Empty;
+    }
+
+    private static async Task WriteEventAsync(
+        HttpResponse response,
+        string eventName,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        await response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", cancellationToken);
+        await response.Body.FlushAsync(cancellationToken);
+    }
+
+    private static IEnumerable<string> ChunkText(string text)
+    {
+        const int chunkSize = 240;
+        for (var offset = 0; offset < text.Length; offset += chunkSize)
+        {
+            yield return text.Substring(offset, Math.Min(chunkSize, text.Length - offset));
+        }
     }
 
     private static IResult ScenarioProbeAsync(

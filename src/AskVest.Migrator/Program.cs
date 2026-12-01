@@ -6,6 +6,7 @@ using AskVest.Modules.Compliance;
 using AskVest.Modules.Compliance.Persistence;
 using AskVest.Modules.Funding;
 using AskVest.Modules.Funding.Persistence;
+using AskVest.Modules.Insights.Persistence;
 using AskVest.Modules.Identity;
 using AskVest.Modules.Identity.Persistence;
 using AskVest.Modules.Learning;
@@ -76,6 +77,7 @@ try
             connectionString => new TradingDbContext(TradingDbContextOptions.Create(connectionString)),
             connectionString => new WalletsDbContext(WalletsDbContextOptions.Create(connectionString)),
             connectionString => new FundingDbContext(FundingDbContextOptions.Create(connectionString)),
+            connectionString => new InsightsDbContext(InsightsDbContextOptions.Create(connectionString)),
         ],
         cancellation.Token);
     if (logger.IsEnabled(LogLevel.Information))

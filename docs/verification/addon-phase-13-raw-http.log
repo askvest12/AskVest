@@ -1,0 +1,87 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a23094abef785f8afbd1c2b8513775"}
+
+=== unauthenticated feed is refused ===
+>>> GET /api/v1/insights
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQFFSRHEP9L:00000001"}
+
+=== user signup, verify, login ===
+>>> login ok
+=== insights table after ingestion job ===
+>>> psql insights.insights:
+other|interpretation|published|fake-note-1|{sample-aapl}|
+price_move|fact|published|fake-move-1|{sample-hostile-fixture}|0.1174
+earnings|fact|published|fake-earnings-1|{sample-hostile-fixture}|
+=== feed: disclaimer, labels, sources, tickers ===
+>>> GET /api/v1/insights
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false},{"id":"01a23091-af97-7c2a-9791-6b515dcdadd1","kind":"price_move","label":"fact","headline":"Sample token moves sharply in regular session","summary":"The sample token traded with an elevated daily move during the regular session.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/move-sample","percentMove":"0.1174","instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T06:46:23.1710240Z","boosted":false},{"id":"01a23091-af56-7dfa-9417-8e111a23dfdf","kind":"earnings","label":"fact","headline":"Sample issuer schedules quarterly results call","summary":"The issuer announced its next quarterly results call for the sample period.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/earnings-sample","percentMove":null,"instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T05:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094b9f0718d9c6005659f2d47f0"}
+
+>>> disclaimer: Insights are sourced market information and labelled opinion. They are not investment advice.
+>>> item: other | interpretation | Desk note: sample token demand outlook | src: Sample Desk | ids: ['sample-aapl'] | pct: None
+>>> item: price_move | fact | Sample token moves sharply in regular session | src: Sample Wire | ids: ['sample-hostile-fixture'] | pct: 0.1174
+>>> item: earnings | fact | Sample issuer schedules quarterly results call | src: Sample Wire | ids: ['sample-hostile-fixture'] | pct: None
+=== kind filter ===
+>>> GET /api/v1/insights?kind=earnings
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af56-7dfa-9417-8e111a23dfdf","kind":"earnings","label":"fact","headline":"Sample issuer schedules quarterly results call","summary":"The issuer announced its next quarterly results call for the sample period.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/earnings-sample","percentMove":null,"instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T05:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094ba80744dadbea7f58439cd72"}
+
+>>> GET /api/v1/insights?kind=price_move
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af97-7c2a-9791-6b515dcdadd1","kind":"price_move","label":"fact","headline":"Sample token moves sharply in regular session","summary":"The sample token traded with an elevated daily move during the regular session.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/move-sample","percentMove":"0.1174","instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T06:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094baa47ddfa0c97a4f6b7b5d18"}
+
+>>> GET /api/v1/insights?kind=bogus
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false},{"id":"01a23091-af97-7c2a-9791-6b515dcdadd1","kind":"price_move","label":"fact","headline":"Sample token moves sharply in regular session","summary":"The sample token traded with an elevated daily move during the regular session.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/move-sample","percentMove":"0.1174","instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T06:46:23.1710240Z","boosted":false},{"id":"01a23091-af56-7dfa-9417-8e111a23dfdf","kind":"earnings","label":"fact","headline":"Sample issuer schedules quarterly results call","summary":"The issuer announced its next quarterly results call for the sample period.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/earnings-sample","percentMove":null,"instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T05:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bab87fbba787775658a7c228"}
+
+=== ticker filter (SAPL instrument id from catalog) ===
+>>> SAPL_ID=sample-aapl
+>>> GET /api/v1/insights?instrumentId=sample-aapl
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bafc73ff8a41d5ae5a47c802"}
+
+=== cursor pagination limit=2 ===
+>>> GET /api/v1/insights?limit=2
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false},{"id":"01a23091-af97-7c2a-9791-6b515dcdadd1","kind":"price_move","label":"fact","headline":"Sample token moves sharply in regular session","summary":"The sample token traded with an elevated daily move during the regular session.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/move-sample","percentMove":"0.1174","instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T06:46:23.1710240Z","boosted":false}],"nextCursor":"MjAyNi0xMi0wMVQwNjo0NjoyMy4xNzEwMjQwKzAwOjAwfDAxYTIzMDkxLWFmOTctN2MyYS05NzkxLTZiNTE1ZGNkYWRkMQ","hasMore":true},"error":null,"correlationId":"01a23094bb127b2fbb3e660caf4ce8cc"}
+
+>>> nextCursor: MjAyNi0xMi0wMVQwNjo0NjoyMy4xNzEwMjQwKzAwOjAwfDAxYTIzMDkxLWFmOTctN2MyYS05NzkxLTZiNTE1ZGNkYWRkMQ
+>>> GET /api/v1/insights?limit=2&cursor=MjAyNi0xMi0wMVQwNjo0NjoyMy4xNzEwMjQwKzAwOjAwfDAxYTIzMDkxLWFmOTctN2MyYS05NzkxLTZiNTE1ZGNkYWRkMQ
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af56-7dfa-9417-8e111a23dfdf","kind":"earnings","label":"fact","headline":"Sample issuer schedules quarterly results call","summary":"The issuer announced its next quarterly results call for the sample period.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/earnings-sample","percentMove":null,"instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T05:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bb7a7c4cbde5fde1ca41fe0b"}
+
+=== detail endpoint ===
+>>> GET /api/v1/insights/01a23091-af98-78dc-9eb8-1dc5b4d82b5a
+<<< 200
+{"success":true,"message":"Insight loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","insight":{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false}},"error":null,"correlationId":"01a23094bbae7d2ebbb602f17e4dc6a4"}
+
+>>> GET /api/v1/insights/00000000-0000-0000-0000-000000000000
+<<< 404
+{"success":false,"message":"The insight was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a23094bbc77a618d64825a7733af39"}
+
+=== personalized feed boosts watchlist ticker ===
+>>> GET /api/v1/insights?personalized=true
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":true},{"id":"01a23091-af97-7c2a-9791-6b515dcdadd1","kind":"price_move","label":"fact","headline":"Sample token moves sharply in regular session","summary":"The sample token traded with an elevated daily move during the regular session.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/move-sample","percentMove":"0.1174","instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T06:46:23.1710240Z","boosted":false},{"id":"01a23091-af56-7dfa-9417-8e111a23dfdf","kind":"earnings","label":"fact","headline":"Sample issuer schedules quarterly results call","summary":"The issuer announced its next quarterly results call for the sample period.","imageLink":null,"sourceName":"Sample Wire","sourceLink":"https://wire.example.com/earnings-sample","percentMove":null,"instrumentIds":["sample-hostile-fixture"],"publishedAt":"2026-12-01T05:46:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bc2474d7a713bf042017f4f3"}
+
+>>> boosted: True | other | ['sample-aapl']
+>>> boosted: False | price_move | ['sample-hostile-fixture']
+>>> boosted: False | earnings | ['sample-hostile-fixture']
+=== operator unpublish hides item (via DB flip; operator is contract-only) ===
+UPDATE 1
+>>> GET /api/v1/insights?kind=other
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bd367a5983377d5102eba875"}
+
+UPDATE 1
+>>> GET /api/v1/insights?kind=other
+<<< 200
+{"success":true,"message":"Insights loaded.","data":{"disclaimer":"Insights are sourced market information and labelled opinion. They are not investment advice.","items":[{"id":"01a23091-af98-78dc-9eb8-1dc5b4d82b5a","kind":"other","label":"interpretation","headline":"Desk note: sample token demand outlook","summary":"Our sample desk observes steady sample demand; this is opinion, not a forecast.","imageLink":null,"sourceName":"Sample Desk","sourceLink":null,"percentMove":null,"instrumentIds":["sample-aapl"],"publishedAt":"2026-12-01T07:16:23.1710240Z","boosted":false}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a23094bda275eaa6f1d3238af8143a"}
+
+=== integrity: fact without source link is rejected by check constraint ===
+ERROR:  new row for relation "insights" violates check constraint "ck_insights_fact_source"
+DETAIL:  Failing row contains (d811aa43-082e-4e57-bf99-ba24952ecd08, other, fact, no link fact, nolinkfact, s, null, src, null, ref-x, null, {}, published, 2026-12-01 07:49:44.072967+00, 2026-12-01 07:49:44.072967+00, 2026-12-01 07:49:44.072967+00).
+=== dedup: source_ref unique ===
+>>> (empty above = no duplicates)

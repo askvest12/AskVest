@@ -299,3 +299,14 @@ dotnet_diagnostic.CA1819.severity = none
 # Avatar bytes cross the service boundary as a byte array; callers never mutate it.
 [src/Modules/AskVest.Modules.Identity/Services/ProfileService.cs]
 dotnet_diagnostic.CA1819.severity = none
+
+# The insights ingestion job must survive any source or database failure and retry next cycle.
+[src/Modules/AskVest.Modules.Insights/Jobs/InsightIngestionJob.cs]
+dotnet_diagnostic.CA1031.severity = none
+
+# EF Core maps List<string> properties to Postgres arrays; the collection
+# interface rules do not apply to persistence entities.
+[src/Modules/AskVest.Modules.Insights/Persistence/Entities/*.cs]
+dotnet_diagnostic.CA1002.severity = none
+dotnet_diagnostic.CA2227.severity = none
+dotnet_diagnostic.CA1819.severity = none

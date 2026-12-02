@@ -14,6 +14,12 @@ public enum CustodyDepositFinality
 {
     Pending,
     Final,
+    /// <summary>
+    /// The provider reports the transfer was reorganized away or reversed.
+    /// Pending deposits are dropped; credited deposits are flagged for an
+    /// operator because the ledger is never silently unwound.
+    /// </summary>
+    Reversed,
 }
 
 /// <summary>
@@ -30,7 +36,20 @@ public sealed record CustodyDeposit(
     string SenderAddress,
     string? SettlementReference,
     CustodyDepositFinality Finality,
-    DateTimeOffset ObservedAt);
+    DateTimeOffset ObservedAt)
+{
+    /// <summary>
+    /// Confirmations observed so far for a pending deposit; providers that do
+    /// not track confirmations report 0 and the configured requirement.
+    /// </summary>
+    public int Confirmations { get; init; }
+
+    /// <summary>
+    /// Confirmations the network needs before the transfer is considered
+    /// settled; providers that do not track this report 0.
+    /// </summary>
+    public int RequiredConfirmations { get; init; }
+}
 
 public sealed record CustodyDepositPage(
     IReadOnlyList<CustodyDeposit> Deposits,

@@ -552,6 +552,30 @@ Deposits:
    exactly once. `GET /api/v1/real/deposits` lists the feed with states
    `pending`, `credited`, `quarantined` and `ignored`.
 
+Crypto deposits adapt the same model: a deposit row carries `method`
+(`crypto` for every custody-detected chain transfer; fiat deposits live
+in the Funding module and never reach this table) plus the
+asset symbol, contract, received quantity, USD amount, rate and
+confirmation progress. `GET /api/v1/deposits/methods` reports which
+deposit methods the caller can use right now, and
+`GET /api/v1/deposits/crypto/assets` serves the searchable asset and
+network catalog behind `Wallets:CryptoDeposits` configuration.
+`GET /api/v1/real/deposits/crypto/address?asset=&network=` returns the
+caller's get-or-create deposit instruction for one pair: address, memo,
+minimum, confirmations, ETA text, warnings, the USD rate and an optional
+payment link. When a detected transfer's chain and contract match a
+configured pair, the deposit converts to the cash asset (USD by default)
+at the configured rate and credits `Book.Real` through the same ledger
+path; the conversion rate and its source are stored on the deposit.
+Stablecoins convert at par only inside `StablecoinParTolerance`. Disabled
+networks, sub-minimum amounts, unverified users, unpriced assets and
+off-peg stablecoins hold the deposit (`quarantined`) for operator review
+through `IWalletsOperator`; a provider reversal before credit marks the
+deposit ignored, and a reversal after credit quarantines it as
+`reorg_after_credit` rather than unwinding the ledger. Activity feed
+items surface as `crypto_deposit:{id}` entries and notifications use the
+`crypto_deposit_*` types under the funding category.
+
 Withdrawals:
 
 1. `POST /api/v1/real/withdrawal-addresses` adds a destination after a

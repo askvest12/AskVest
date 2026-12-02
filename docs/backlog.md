@@ -31,6 +31,9 @@
 - Wallets: decide per-user Privy wallets versus the treasury-wallet withdrawal model before production; treasury funding is the current adapter behavior.
 - Wallets: non-EVM custody adapters (Solana, Tron, Bitcoin) once Privy sandbox verification proves the EVM path.
 - Wallets: Privy GetHoldingsAsync scans wallets sequentially; batch or paginate before wallet counts make the reserves check slow.
+- Wallets: crypto deposit reconciliation sweep comparing provider-reported transfers, the deposits table and ledger journals; report pending deposits stuck beyond a threshold and credited deposits without a matching journal (Phase 11A left this as a documented gap).
+- Wallets: crypto deposit rates are configuration only; wire a market-data or provider rate source behind CryptoDepositCatalog when research picks one.
+- Wallets: PrivyCustodyProvider does not populate CustodyDeposit Confirmations/RequiredConfirmations; map them when the Privy path is exercised.
 - Funding: Privy fiat deposits and payouts via Bridge for the USD corridor; Nigerian local-currency coverage through Bridge is unverified (ADR 0022).
 - Funding: Yara ships two adapters: `yara` (public API, USD stablecoin deposits and USD payouts to ops-whitelisted recipients) and `yara-ngn` (private API, NGN onramp deposits via single-use PalmPay accounts and NGN bank payouts). Still open: live verification against the real Yara API (no credentials in repo; private-API response shapes are doc-verified only), NGN bank payout `recipient_id` versus raw bank details confirmation, beneficiary name-match reporting, GHS/XOF corridors, customer KYC for virtual accounts, and webhook-secret rotation.
 - Funding: cards and hosted payment pages, hedging for conversion exposure, USD treasury reserves tracking, stablecoin external withdrawals, tiered limits, statements and receipts, notifications for deposits and payouts, operator endpoints (Phase 15 builds them on the contract).

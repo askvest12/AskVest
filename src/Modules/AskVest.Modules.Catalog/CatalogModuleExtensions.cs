@@ -1,6 +1,7 @@
 using AskVest.Modules.Catalog.Chains;
 using AskVest.Modules.Catalog.Chains.Evm;
 using AskVest.Modules.Catalog.Chains.Stellar;
+using AskVest.Modules.Catalog.Chains.Svm;
 using AskVest.Modules.Catalog.Configuration;
 using AskVest.Modules.Catalog.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public static class CatalogModuleExtensions
 
         services.AddSingleton<IChainFamilyHandler, EvmChainFamilyHandler>();
         services.AddSingleton<IChainFamilyHandler, StellarChainFamilyHandler>();
+        services.AddSingleton<IChainFamilyHandler, SvmChainFamilyHandler>();
         services.AddSingleton<ChainFamilyRegistry>();
         services.AddScoped<Import.CatalogImportValidator>();
         services.AddScoped<Import.CatalogImportService>();

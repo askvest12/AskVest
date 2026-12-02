@@ -27,6 +27,44 @@ public sealed class Deposit
     /// </summary>
     public string AssetCode { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Deposit method. Wallets deposits are always "crypto"; the funding
+    /// pipeline's fiat deposits carry "currency" in their own table so both
+    /// paths share one activity representation.
+    /// </summary>
+    public string Method { get; set; } = "crypto";
+
+    /// <summary>
+    /// Crypto deposit asset symbol resolved from the asset catalog, such as
+    /// "USDT". Empty for catalog token deposits.
+    /// </summary>
+    public string AssetSymbol { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Token contract or native sentinel the provider reported.
+    /// </summary>
+    public string AssetContract { get; set; } = string.Empty;
+
+    /// <summary>
+    /// USD amount credited after conversion; null for token-balance deposits
+    /// that credit the token itself.
+    /// </summary>
+    public decimal? UsdAmount { get; set; }
+
+    /// <summary>
+    /// Conversion rate applied, in USD per asset unit.
+    /// </summary>
+    public decimal? Rate { get; set; }
+
+    /// <summary>
+    /// Provider label for the rate, such as "config" or "marketdata".
+    /// </summary>
+    public string? RateSource { get; set; }
+
+    public int Confirmations { get; set; }
+
+    public int RequiredConfirmations { get; set; }
+
     public decimal Quantity { get; set; }
 
     public string SenderAddress { get; set; } = string.Empty;

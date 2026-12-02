@@ -101,7 +101,9 @@ internal sealed class FakeCustodyProvider(IOptions<WalletsOptions> options, Time
         string tokenContractAddress,
         decimal quantity,
         string senderAddress,
-        CustodyDepositFinality finality)
+        CustodyDepositFinality finality,
+        int confirmations = 0,
+        int requiredConfirmations = 0)
     {
         var sequence = _depositSequenceSeed + Interlocked.Increment(ref _depositSequence);
         var deposit = new CustodyDeposit(
@@ -114,7 +116,11 @@ internal sealed class FakeCustodyProvider(IOptions<WalletsOptions> options, Time
             senderAddress,
             $"fake-settle-in-{sequence}",
             finality,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow())
+        {
+            Confirmations = confirmations,
+            RequiredConfirmations = requiredConfirmations,
+        };
         _deposits[$"{ProviderKey}|{deposit.ProviderDepositId}"] = new InjectedDeposit(sequence, deposit);
     }
 
@@ -250,10 +256,26 @@ internal sealed class FakeCustodyProvider(IOptions<WalletsOptions> options, Time
     /// elapsed, mirroring a chain reaching its confirmation depth.
     /// </summary>
     private CustodyDeposit WithEffectiveFinality(CustodyDeposit deposit, DateTimeOffset now)
-        => deposit.Finality == CustodyDepositFinality.Pending
-            && now >= deposit.ObservedAt + TimeSpan.FromSeconds(options.Value.Custody.Fake.PendingFinalitySeconds)
-                ? deposit with { Finality = CustodyDepositFinality.Final }
-                : deposit;
+    {
+        if (deposit.Finality != CustodyDepositFinality.Pending)
+        {
+            return deposit;
+        }
+
+        var required = deposit.RequiredConfirmations > 0 ? deposit.RequiredConfirmations : 1;
+        var elapsed = now - deposit.ObservedAt;
+        var window = TimeSpan.FromSeconds(options.Value.Custody.Fake.PendingFinalitySeconds);
+        var confirmations = window <= TimeSpan.Zero
+            ? required
+            : (int)Math.Min(required, elapsed.Ticks * required / window.Ticks);
+        var effective = deposit with
+        {
+            Confirmations = Math.Max(deposit.Confirmations, confirmations),
+        };
+        return now >= deposit.ObservedAt + window
+            ? effective with { Finality = CustodyDepositFinality.Final }
+            : effective;
+    }
 
     private static string Hash(string value)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

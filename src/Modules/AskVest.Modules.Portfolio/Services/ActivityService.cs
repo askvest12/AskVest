@@ -7,6 +7,7 @@ using AskVest.Modules.Ledger.Contracts;
 using AskVest.Modules.Portfolio.Configuration;
 using AskVest.Modules.Portfolio.Contracts;
 using AskVest.Modules.Practice.Contracts;
+using AskVest.Modules.Wallets.Contracts;
 using AskVest.SharedKernel;
 using Microsoft.Extensions.Options;
 
@@ -25,6 +26,7 @@ internal sealed class ActivityService(
     IPractice practice,
     IFundingActivity funding,
     IGiftsActivity gifts,
+    IWalletsActivity wallets,
     ICatalog catalog,
     IOptions<PortfolioOptions> options)
 {
@@ -98,6 +100,7 @@ internal sealed class ActivityService(
         Order,
         Funding,
         Gift,
+        Wallet,
     }
 
     private sealed record Position(DateTimeOffset At, Guid Id);
@@ -206,6 +209,25 @@ internal sealed class ActivityService(
             }
         }
 
+        if (book == Book.Real && (typeFilter is null || typeFilter == "deposit"))
+        {
+            var walletPosition = positions.GetValueOrDefault(SourceKind.Wallet);
+            var walletRows = await wallets.ListActivityAsync(
+                userId,
+                walletPosition?.At,
+                walletPosition?.Id,
+                fetchLimit,
+                cancellationToken);
+            foreach (var item in walletRows)
+            {
+                candidates.Add(new Candidate(
+                    SourceKind.Wallet,
+                    4,
+                    WalletItem(item),
+                    new Position(item.At, item.Id)));
+            }
+        }
+
         if (book == Book.Real && (typeFilter is null || typeFilter == "gift"))
         {
             var giftPosition = positions.GetValueOrDefault(SourceKind.Gift);
@@ -258,6 +280,7 @@ internal sealed class ActivityService(
             [SourceKind.Order] = ordered.Where(c => c.Source == SourceKind.Order).ToList(),
             [SourceKind.Funding] = ordered.Where(c => c.Source == SourceKind.Funding).ToList(),
             [SourceKind.Gift] = ordered.Where(c => c.Source == SourceKind.Gift).ToList(),
+            [SourceKind.Wallet] = ordered.Where(c => c.Source == SourceKind.Wallet).ToList(),
         };
         foreach (var (source, count) in perSource)
         {
@@ -299,6 +322,7 @@ internal sealed class ActivityService(
             "deposit" or "deposit_intent" or "withdrawal" or "conversion" when book == Book.Real
                 => await FundingDetail(userId, kind, id, cancellationToken),
             "gift" when book == Book.Real => await GiftDetail(userId, id, cancellationToken),
+            "crypto_deposit" when book == Book.Real => await WalletDetail(userId, id, cancellationToken),
             _ => null,
         };
 
@@ -530,6 +554,61 @@ internal sealed class ActivityService(
             item.Direction,
             item.Id.ToString());
 
+    private static ActivityItem WalletItem(WalletsActivityItem item)
+        => new(
+            $"{item.Kind}:{item.Id}",
+            "deposit",
+            item.Status,
+            item.At,
+            TitleFor("deposit", null),
+            item.Amount,
+            item.Currency,
+            null,
+            item.AssetSymbol,
+            null,
+            item.Id.ToString());
+
+    private async Task<ActivityDetail?> WalletDetail(
+        Guid userId, Guid id, CancellationToken cancellationToken)
+    {
+        var detail = await wallets.GetActivityDetailAsync(userId, id, cancellationToken);
+        if (detail is null)
+        {
+            return null;
+        }
+
+        var item = new ActivityItem(
+            $"{detail.Kind}:{detail.Id}",
+            "deposit",
+            detail.Status,
+            detail.At,
+            TitleFor("deposit", null),
+            detail.UsdAmount ?? detail.Quantity,
+            detail.UsdAmount is not null ? "USD" : detail.AssetSymbol,
+            null,
+            detail.AssetSymbol,
+            null,
+            detail.Id.ToString());
+
+        var related = JsonSerializer.SerializeToElement(new
+        {
+            kind = detail.Kind,
+            status = detail.Status,
+            assetSymbol = detail.AssetSymbol,
+            chainId = detail.ChainId,
+            quantity = Money(detail.Quantity),
+            usdAmount = Money(detail.UsdAmount),
+            rate = detail.Rate,
+            rateSource = detail.RateSource,
+            confirmations = detail.Confirmations,
+            requiredConfirmations = detail.RequiredConfirmations,
+            detailCode = detail.DetailCode,
+            createdAt = detail.CreatedAt,
+            updatedAt = detail.UpdatedAt,
+        });
+        return new ActivityDetail(item, related);
+    }
+
     private async Task<ActivityDetail?> GiftDetail(
         Guid userId, Guid id, CancellationToken cancellationToken)
     {
@@ -666,6 +745,7 @@ internal sealed class ActivityService(
                     "o" => SourceKind.Order,
                     "f" => SourceKind.Funding,
                     "g" => SourceKind.Gift,
+                    "w" => SourceKind.Wallet,
                     _ => (SourceKind?)null,
                 };
                 if (source is null)
@@ -709,6 +789,7 @@ internal sealed class ActivityService(
                 SourceKind.Journal => "j",
                 SourceKind.Order => "o",
                 SourceKind.Funding => "f",
+                SourceKind.Wallet => "w",
                 _ => "g",
             }] = $"{position.At.UtcTicks}|{position.Id}";
         }

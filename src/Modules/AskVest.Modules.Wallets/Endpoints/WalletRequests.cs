@@ -16,4 +16,8 @@ internal sealed record DepositInjectionRequest(
     string TokenContractAddress,
     string Quantity,
     string SenderAddress,
-    string Finality);
+    string Finality,
+    int? Confirmations,
+    int? RequiredConfirmations);
+
+internal sealed record CryptoRateScenarioRequest(string Symbol, string? Rate);

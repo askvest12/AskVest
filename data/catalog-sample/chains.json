@@ -1,45 +1,105 @@
 {
-  "version": "2026-11-01",
-  "chains": [
-    {
-      "id": "eip155:11155111",
-      "family": "evm",
-      "name": "Ethereum Sepolia (sample)",
-      "nativeAssetSymbol": "ETH",
-      "nativeDecimals": 18,
-      "explorerLinkTemplate": "https://sepolia.etherscan.io/address/{address}",
-      "requiredConfirmations": 1,
-      "status": "enabled"
-    },
-    {
-      "id": "eip155:17000",
-      "family": "evm",
-      "name": "Ethereum Holesky (sample, disabled)",
-      "nativeAssetSymbol": "ETH",
-      "nativeDecimals": 18,
-      "explorerLinkTemplate": "https://holesky.etherscan.io/address/{address}",
-      "requiredConfirmations": 1,
-      "status": "disabled"
-    },
-    {
-      "id": "stellar:testnet",
-      "family": "stellar",
-      "name": "Stellar Testnet (sample)",
-      "nativeAssetSymbol": "XLM",
-      "nativeDecimals": 7,
-      "explorerLinkTemplate": "https://stellar.expert/explorer/testnet/account/{address}",
-      "requiredConfirmations": 1,
-      "status": "enabled"
-    },
-    {
-      "id": "stellar:pubnet",
-      "family": "stellar",
-      "name": "Stellar Public Network (sample, disabled)",
-      "nativeAssetSymbol": "XLM",
-      "nativeDecimals": 7,
-      "explorerLinkTemplate": "https://stellar.expert/explorer/public/account/{address}",
-      "requiredConfirmations": 1,
-      "status": "disabled"
-    }
-  ]
+ "version": "2026-11-01",
+ "chains": [
+  {
+   "id": "eip155:11155111",
+   "family": "evm",
+   "name": "Ethereum Sepolia (sample)",
+   "nativeAssetSymbol": "ETH",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://sepolia.etherscan.io/address/{address}",
+   "requiredConfirmations": 1,
+   "status": "enabled"
+  },
+  {
+   "id": "eip155:17000",
+   "family": "evm",
+   "name": "Ethereum Holesky (sample, disabled)",
+   "nativeAssetSymbol": "ETH",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://holesky.etherscan.io/address/{address}",
+   "requiredConfirmations": 1,
+   "status": "disabled"
+  },
+  {
+   "id": "stellar:testnet",
+   "family": "stellar",
+   "name": "Stellar Testnet (sample)",
+   "nativeAssetSymbol": "XLM",
+   "nativeDecimals": 7,
+   "explorerLinkTemplate": "https://stellar.expert/explorer/testnet/account/{address}",
+   "requiredConfirmations": 1,
+   "status": "enabled"
+  },
+  {
+   "id": "stellar:pubnet",
+   "family": "stellar",
+   "name": "Stellar Public Network (sample, disabled)",
+   "nativeAssetSymbol": "XLM",
+   "nativeDecimals": 7,
+   "explorerLinkTemplate": "https://stellar.expert/explorer/public/account/{address}",
+   "requiredConfirmations": 1,
+   "status": "disabled"
+  },
+  {
+   "id": "eip155:97",
+   "family": "evm",
+   "name": "BNB Smart Chain Testnet (sample)",
+   "nativeAssetSymbol": "BNB",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://testnet.bscscan.com/address/{address}",
+   "requiredConfirmations": 5,
+   "status": "enabled"
+  },
+  {
+   "id": "eip155:84532",
+   "family": "evm",
+   "name": "Base Sepolia (sample)",
+   "nativeAssetSymbol": "ETH",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://sepolia.basescan.org/address/{address}",
+   "requiredConfirmations": 1,
+   "status": "enabled"
+  },
+  {
+   "id": "eip155:56",
+   "family": "evm",
+   "name": "BNB Smart Chain (sample, disabled)",
+   "nativeAssetSymbol": "BNB",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://bscscan.com/address/{address}",
+   "requiredConfirmations": 15,
+   "status": "disabled"
+  },
+  {
+   "id": "eip155:8453",
+   "family": "evm",
+   "name": "Base (sample, disabled)",
+   "nativeAssetSymbol": "ETH",
+   "nativeDecimals": 18,
+   "explorerLinkTemplate": "https://basescan.org/address/{address}",
+   "requiredConfirmations": 30,
+   "status": "disabled"
+  },
+  {
+   "id": "solana:devnet",
+   "family": "svm",
+   "name": "Solana Devnet (sample)",
+   "nativeAssetSymbol": "SOL",
+   "nativeDecimals": 9,
+   "explorerLinkTemplate": "https://explorer.solana.com/address/{address}?cluster=devnet",
+   "requiredConfirmations": 32,
+   "status": "enabled"
+  },
+  {
+   "id": "solana:mainnet-beta",
+   "family": "svm",
+   "name": "Solana Mainnet (sample, disabled)",
+   "nativeAssetSymbol": "SOL",
+   "nativeDecimals": 9,
+   "explorerLinkTemplate": "https://explorer.solana.com/address/{address}",
+   "requiredConfirmations": 32,
+   "status": "disabled"
+  }
+ ]
 }

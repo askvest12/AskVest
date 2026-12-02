@@ -88,11 +88,27 @@ namespace AskVest.Modules.Wallets.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("asset_code");
 
+                    b.Property<string>("AssetContract")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("asset_contract");
+
+                    b.Property<string>("AssetSymbol")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("asset_symbol");
+
                     b.Property<string>("ChainId")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("chain_id");
+
+                    b.Property<int>("Confirmations")
+                        .HasColumnType("integer")
+                        .HasColumnName("confirmations");
 
                     b.Property<Guid?>("CreditJournalId")
                         .HasColumnType("uuid")
@@ -111,6 +127,12 @@ namespace AskVest.Modules.Wallets.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("detected_at");
 
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
                     b.Property<string>("ProviderDepositId")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -126,6 +148,19 @@ namespace AskVest.Modules.Wallets.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("numeric(28,18)")
                         .HasColumnName("quantity");
+
+                    b.Property<decimal?>("Rate")
+                        .HasColumnType("numeric(28,18)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("RateSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("rate_source");
+
+                    b.Property<int>("RequiredConfirmations")
+                        .HasColumnType("integer")
+                        .HasColumnName("required_confirmations");
 
                     b.Property<string>("SenderAddress")
                         .IsRequired()
@@ -147,6 +182,10 @@ namespace AskVest.Modules.Wallets.Migrations
                     b.Property<Guid>("TokenId")
                         .HasColumnType("uuid")
                         .HasColumnName("token_id");
+
+                    b.Property<decimal?>("UsdAmount")
+                        .HasColumnType("numeric(28,18)")
+                        .HasColumnName("usd_amount");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")

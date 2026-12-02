@@ -47,6 +47,14 @@ public class WalletsDbContext(DbContextOptions<WalletsDbContext> options) : DbCo
             entity.Property(deposit => deposit.ProviderDepositId).HasMaxLength(128).IsRequired();
             entity.Property(deposit => deposit.ChainId).HasMaxLength(64).IsRequired();
             entity.Property(deposit => deposit.AssetCode).HasMaxLength(16).IsRequired();
+            entity.Property(deposit => deposit.Method).HasMaxLength(16).IsRequired();
+            entity.Property(deposit => deposit.AssetSymbol).HasMaxLength(16).IsRequired();
+            entity.Property(deposit => deposit.AssetContract).HasMaxLength(128).IsRequired();
+            entity.Property(deposit => deposit.UsdAmount).HasColumnType("numeric(28,18)");
+            entity.Property(deposit => deposit.Rate).HasColumnType("numeric(28,18)");
+            entity.Property(deposit => deposit.RateSource).HasMaxLength(64);
+            entity.Property(deposit => deposit.Confirmations).IsRequired();
+            entity.Property(deposit => deposit.RequiredConfirmations).IsRequired();
             entity.Property(deposit => deposit.Quantity).HasColumnType("numeric(28,18)").IsRequired();
             entity.Property(deposit => deposit.SenderAddress).HasMaxLength(128).IsRequired();
             entity.Property(deposit => deposit.SettlementReference).HasMaxLength(128);

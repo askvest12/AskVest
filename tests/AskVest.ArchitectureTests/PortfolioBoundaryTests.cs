@@ -26,6 +26,7 @@ public sealed class PortfolioModuleBoundaryTests
                 "AskVest.Modules.Funding",
                 "AskVest.Modules.Practice",
                 "AskVest.Modules.Gifts",
+                "AskVest.Modules.Wallets",
             ]);
         Portfolio.GetReferencedAssemblies()
             .Select(a => a.Name!)
@@ -68,6 +69,7 @@ public sealed class PortfolioModuleBoundaryTests
     [InlineData("AskVest.Modules.Funding.")]
     [InlineData("AskVest.Modules.Practice.")]
     [InlineData("AskVest.Modules.Compliance.")]
+    [InlineData("AskVest.Modules.Wallets.")]
     public void Portfolio_Uses_Other_Modules_Only_Through_Contracts(string marker)
     {
         var projectDirectory = PortfolioProjectDirectory();

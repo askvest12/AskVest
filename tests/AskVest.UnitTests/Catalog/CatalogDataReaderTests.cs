@@ -21,10 +21,10 @@ public sealed class CatalogDataReaderTests
         CatalogDataReader.TryRead(
                 Path.Combine(root, "data", "catalog-sample"), out var sample, out var sampleProblems)
             .ShouldBeTrue(string.Join("; ", sampleProblems));
-        sample!.Chains.Chains.Count.ShouldBe(2);
+        sample!.Chains.Chains.Count.ShouldBe(10);
         sample.Issuers.Issuers.Count.ShouldBe(2);
         sample.Instruments.Instruments.Count.ShouldBe(4);
-        sample.Instruments.Instruments.Sum(i => i.Tokens.Count).ShouldBe(9);
+        sample.Instruments.Instruments.Sum(i => i.Tokens.Count).ShouldBe(10);
     }
 
     [Fact]

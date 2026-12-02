@@ -1,0 +1,199 @@
+>>> GET /health/live
+<<< 200
+{"success":true,"message":"Service is live.","data":{"status":"Healthy"},"error":null,"correlationId":"01a2369f2cb8730e97dcce7c8f1d602b"}
+
+=== anonymous access is refused ===
+>>> GET /api/v1/deposits/methods
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQGDB8HIDDL:00000001"}
+
+>>> GET /api/v1/deposits/crypto/assets
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQGDB8HIDDM:00000001"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=XLM&network=stellar:testnet
+<<< 401
+{"success":false,"message":"Authentication is required.","data":null,"error":{"code":"auth.unauthenticated","details":null},"correlationId":"0HNQGDB8HIDDN:00000001"}
+
+=== user B signs up but is not real-eligible yet ===
+>>> B login ok
+>>> GET /api/v1/deposits/methods
+<<< 200
+{"success":true,"message":"Deposit methods loaded.","data":{"methods":[{"type":"currency","status":"unavailable","reason":"verification_required"},{"type":"crypto","status":"unavailable","reason":"verification_required"}]},"error":null,"correlationId":"01a2369f3a1d7be7a9a2596da5f180ca"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=XLM&network=stellar:testnet
+<<< 403
+{"success":false,"message":"The account is not eligible for this mode.","data":null,"error":{"code":"compliance.not_eligible","details":[{"field":"country_required","message":"A country of residence must be declared."},{"field":"consent_required","message":"Accept the current documents: terms, privacy."},{"field":"consent_required","message":"Accept the current documents: risk_disclosure, token_disclosure."},{"field":"kyc_required","message":"Identity verification has not been started."},{"field":"learning_required","message":"Complete the required lessons: what-you-own."}]},"correlationId":"0HNQGDB8HIDDS:00000001"}
+
+=== user A signs up and becomes real-eligible ===
+>>> A login ok
+>>> GET /api/v1/compliance/documents
+<<< 200
+{"success":true,"message":"Documents retrieved.","data":{"documents":[{"type":"terms","version":"dev-1","url":"https://askvest.example/legal/terms","sha256":"3cd4ce09a1de6487158536c2633bcdaca51c58a9a3f17dab2343de11c3d69a5a","requiredFor":"practice","accepted":false},{"type":"privacy","version":"dev-1","url":"https://askvest.example/legal/privacy","sha256":"7f391c05d905e1c1d21ae43ab91215b6762ef83266eccb81972d2ef6b9296115","requiredFor":"practice","accepted":false},{"type":"risk_disclosure","version":"dev-1","url":"https://askvest.example/legal/risk-disclosure","sha256":"1fe38db50174c30ad107c1a86ec8d19e9cf3f12d8a1b8e481d582a29dc0e39f6","requiredFor":"real","accepted":false},{"type":"token_disclosure","version":"dev-1","url":"https://askvest.example/legal/token-disclosure","sha256":"54439deda9b18fc787732ee6b2332cf92e9889ecd83b07166b036df81688a419","requiredFor":"real","accepted":false},{"type":"ai_processing","version":"dev-1","url":"https://askvest.example/legal/ai-processing","sha256":"9b1d3f5a7c2e4a6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c1e3b","requiredFor":"assistant","accepted":false},{"type":"issuer_terms:sample-issuer-north","version":"dev-1","url":"https://issuer-north.example.com/legal/terms","sha256":"0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210","requiredFor":"purchase","accepted":false}]},"error":null,"correlationId":"01a2369f475776e4a76b2b1380755520"}
+
+>>> PUT /api/v1/compliance/country  Idempotency-Key: p11a-country-1796212731-16355
+>>> body: {"country":"NG"}
+<<< 200
+{"success":true,"message":"Country recorded.","data":{"country":"NG"},"error":null,"correlationId":"01a2369f47a878769181feb76ec4da3c"}
+
+>>> POST /api/v1/learning/lessons/what-you-own/quiz-attempts  Idempotency-Key: p11a-quiz-1796212731-4065
+>>> body: {"answers":[{"questionId":"q1","optionId":"b"},{"questionId":"q2","optionId":"a"},{"questionId":"q3","optionId":"a"}]}
+<<< 200
+{"success":true,"message":"Quiz attempt graded.","data":{"score":100,"passed":true,"attemptsCount":1,"lessonComplete":true,"questions":[{"questionId":"q1","correct":true,"selectedOptionId":"b","correctOptionId":"b","explanation":"A tracking token is a claim managed by an issuer, not the share itself."},{"questionId":"q2","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Disclosures state backing, rights, fees and exit options in writing."},{"questionId":"q3","correct":true,"selectedOptionId":"a","correctOptionId":"a","explanation":"Supply, demand, fees and market hours can push a token away from its reference price."}]},"error":null,"correlationId":"01a2369f47e47ac681132b9415798041"}
+
+>>> POST /api/v1/account/pin  Idempotency-Key: p11a-pin-1796212731-27877
+>>> body: {"password":"CorrectHorseSmoke11A","pin":"246802"}
+<<< 200
+{"success":true,"message":"PIN set.","data":null,"error":null,"correlationId":"01a2369f4828796d9339f3ac5347158b"}
+
+>>> POST /api/v1/webhooks/kyc/fake (signed approve)
+<<< 200
+{"success":true,"message":"Webhook received.","data":null,"error":null,"correlationId":"01a2369f492b7511926915c787d66ebd"}
+
+--- A ready
+=== deposit methods for eligible user ===
+>>> GET /api/v1/deposits/methods
+<<< 200
+{"success":true,"message":"Deposit methods loaded.","data":{"methods":[{"type":"currency","status":"available","reason":null},{"type":"crypto","status":"available","reason":null}]},"error":null,"correlationId":"01a2369f49497e1caef5f560de109e40"}
+
+=== crypto asset catalog ===
+>>> GET /api/v1/deposits/crypto/assets
+<<< 200
+{"success":true,"message":"Crypto deposit assets loaded.","data":{"assets":[{"symbol":"XLM","name":"Stellar Lumens","iconUrl":null,"priceUsd":"0.12","isStablecoin":false,"networks":[{"chainId":"stellar:testnet","contract":"native","displayName":"Stellar Testnet","minDeposit":"1","requiredConfirmations":1,"etaText":"a few seconds","paymentLinkFormat":null,"warnings":[],"status":"enabled"},{"chainId":"stellar:pubnet","contract":"native","displayName":"Stellar Pubnet","minDeposit":"1","requiredConfirmations":1,"etaText":"a few seconds","paymentLinkFormat":null,"warnings":[],"status":"disabled"}]},{"symbol":"BNB","name":"BNB Smart Chain native token","iconUrl":null,"priceUsd":"600","isStablecoin":false,"networks":[{"chainId":"eip155:97","contract":"native","displayName":"BNB Smart Chain Testnet","minDeposit":"0.001","requiredConfirmations":5,"etaText":"a few minutes","paymentLinkFormat":null,"warnings":[],"status":"enabled"},{"chainId":"eip155:56","contract":"native","displayName":"BNB Smart Chain","minDeposit":"0.001","requiredConfirmations":15,"etaText":"a few minutes","paymentLinkFormat":null,"warnings":[],"status":"disabled"}]},{"symbol":"SOL","name":"Solana native token","iconUrl":null,"priceUsd":"150","isStablecoin":false,"networks":[{"chainId":"solana:devnet","contract":"native","displayName":"Solana Devnet","minDeposit":"0.01","requiredConfirmations":32,"etaText":"about a minute","paymentLinkFormat":null,"warnings":["Send only on Solana Devnet. Funds sent on another network cannot be recovered."],"status":"enabled"},{"chainId":"solana:mainnet-beta","contract":"native","displayName":"Solana Mainnet","minDeposit":"0.01","requiredConfirmations":32,"etaText":"about a minute","paymentLinkFormat":null,"warnings":[],"status":"disabled"}]},{"symbol":"ETH","name":"Ether on Base","iconUrl":null,"priceUsd":"3000","isStablecoin":false,"networks":[{"chainId":"eip155:84532","contract":"native","displayName":"Base Sepolia","minDeposit":"0.0001","requiredConfirmations":1,"etaText":"a few seconds","paymentLinkFormat":null,"warnings":[],"status":"enabled"},{"chainId":"eip155:8453","contract":"native","displayName":"Base","minDeposit":"0.0001","requiredConfirmations":30,"etaTe
+
+=== deposit addresses per pair (XLM, BNB, SOL, USDT) ===
+>>> GET /api/v1/real/deposits/crypto/address?asset=XLM&network=stellar:testnet
+<<< 200
+{"success":true,"message":"Deposit address loaded.","data":{"asset":"XLM","assetName":"Stellar Lumens","network":"stellar:testnet","networkName":"Stellar Testnet","address":"fake-addr-stellar:testnet-1f9a923b21166009","memo":null,"minDeposit":"1","requiredConfirmations":1,"etaText":"a few seconds","paymentLinkFormat":null,"paymentLink":null,"warnings":[],"usdRate":"0.12","priceUsd":"0.12"},"error":null,"correlationId":"01a2369f496c79668b662ba4bb26bbe0"}
+
+>>> XLM address: fake-addr-stellar:testnet-1f9a923b21166009
+>>> GET /api/v1/real/deposits/crypto/address?asset=BNB&network=eip155:97
+<<< 200
+{"success":true,"message":"Deposit address loaded.","data":{"asset":"BNB","assetName":"BNB Smart Chain native token","network":"eip155:97","networkName":"BNB Smart Chain Testnet","address":"fake-addr-eip155:97-6991d9889dd25ade","memo":null,"minDeposit":"0.001","requiredConfirmations":5,"etaText":"a few minutes","paymentLinkFormat":null,"paymentLink":null,"warnings":[],"usdRate":"600","priceUsd":"600"},"error":null,"correlationId":"01a2369f49a47b84be03bfc687ce22da"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=SOL&network=solana:devnet
+<<< 200
+{"success":true,"message":"Deposit address loaded.","data":{"asset":"SOL","assetName":"Solana native token","network":"solana:devnet","networkName":"Solana Devnet","address":"fake-addr-solana:devnet-40895b19ccdfba4a","memo":null,"minDeposit":"0.01","requiredConfirmations":32,"etaText":"about a minute","paymentLinkFormat":null,"paymentLink":null,"warnings":["Send only on Solana Devnet. Funds sent on another network cannot be recovered."],"usdRate":"150","priceUsd":"150"},"error":null,"correlationId":"01a2369f49d5723299fb1fbb72c2e5e5"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=USDT&network=eip155:11155111
+<<< 200
+{"success":true,"message":"Deposit address loaded.","data":{"asset":"USDT","assetName":"Tether USD","network":"eip155:11155111","networkName":"Ethereum Sepolia","address":"fake-addr-eip155:11155111-b207a8575b639843","memo":null,"minDeposit":"1","requiredConfirmations":1,"etaText":"a few seconds","paymentLinkFormat":null,"paymentLink":null,"warnings":["Only send the contract token on the network shown. Other tokens with the same name are not supported."],"usdRate":"1","priceUsd":"1"},"error":null,"correlationId":"01a2369f4a047717bc0f07d6df89efeb"}
+
+=== negative pair lookups ===
+>>> GET /api/v1/real/deposits/crypto/address?asset=XLM&network=stellar:pubnet
+<<< 400
+{"success":false,"message":"This network is not currently enabled for deposits.","data":null,"error":{"code":"wallet.not_available","details":null},"correlationId":"01a2369f4a3073a185d1eddfa10398ee"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=NOPE&network=stellar:testnet
+<<< 404
+{"success":false,"message":"The asset and network pair is not supported for deposits.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a2369f4a407c649776a9c136453112"}
+
+>>> GET /api/v1/real/deposits/crypto/address?asset=XLM&network=eip155:97
+<<< 404
+{"success":false,"message":"The asset and network pair is not supported for deposits.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a2369f4a507d66a57d931748d13f6a"}
+
+=== happy path: 10 XLM on stellar:testnet -> USD credit ===
+>>> USD available before: 0
+>>> POST /api/v1/diagnostics/wallets-deposit  Idempotency-Key: p11a-inj-xlm10-1796212731
+>>> body: {"chainId":"stellar:testnet","destinationAddress":"fake-addr-stellar:testnet-1f9a923b21166009","tokenContractAddress":"native","quantity":"10","senderAddress":"G SenderTest111111111111111111111111111111111111111","finality":"pending"}
+<<< 200
+{"success":true,"message":"Deposit injected.","data":{"applied":true},"error":null,"correlationId":"01a2369f4a8a79f99f6418754fd0b7cb"}
+
+>>> credited deposit: {"id": "01a2369f-5086-7537-b9bf-1734422c41f6", "method": "crypto", "status": "credited", "chainId": "stellar:testnet", "assetSymbol": "XLM", "tokenId": null, "quantity": "10", "usdAmount": "1.2", "rate": "0.12", "rateSource": "config", "confirmations": 1, "requiredConfirmations": 1, "state": "credited", "detailCode": null, "detectedAt": "2026-12-02T11:58:58.7166210Z", "creditedAt": "2026-12-02T11:59:00.2875400Z"}
+>>> GET /api/v1/real/deposits
+<<< 200
+{"success":true,"message":"Deposits loaded.","data":[{"id":"01a2369f-5086-7537-b9bf-1734422c41f6","method":"crypto","status":"credited","chainId":"stellar:testnet","assetSymbol":"XLM","tokenId":null,"quantity":"10","usdAmount":"1.2","rate":"0.12","rateSource":"config","confirmations":1,"requiredConfirmations":1,"state":"credited","detailCode":null,"detectedAt":"2026-12-02T11:58:58.7166210Z","creditedAt":"2026-12-02T11:59:00.2875400Z"}],"error":null,"correlationId":"01a2369f531575c3a6f87ce3009dc215"}
+
+>>> USD available after: 1.2
+=== below minimum: 0.5 XLM (< 1 min) -> held ===
+>>> POST /api/v1/diagnostics/wallets-deposit  Idempotency-Key: p11a-inj-xlm-min-1796212731
+>>> body: {"chainId":"stellar:testnet","destinationAddress":"fake-addr-stellar:testnet-1f9a923b21166009","tokenContractAddress":"native","quantity":"0.5","senderAddress":"G SenderTest111111111111111111111111111111111111111","finality":"final"}
+<<< 200
+{"success":true,"message":"Deposit injected.","data":{"applied":true},"error":null,"correlationId":"01a2369f53507904a639a4036211f13b"}
+
+>>> held deposit: {"id": "01a2369f-58b0-76eb-b0ae-dd311f1a95c5", "method": "crypto", "status": "held", "chainId": "stellar:testnet", "assetSymbol": "XLM", "tokenId": null, "quantity": "0.5", "usdAmount": null, "rate": null, "rateSource": null, "confirmations": 0, "requiredConfirmations": 1, "state": "quarantined", "detailCode": "below_minimum", "detectedAt": "2026-12-02T11:59:00.9548830Z", "creditedAt": null}
+>>> GET /api/v1/real/deposits
+<<< 200
+{"success":true,"message":"Deposits loaded.","data":[{"id":"01a2369f-58b0-76eb-b0ae-dd311f1a95c5","method":"crypto","status":"held","chainId":"stellar:testnet","assetSymbol":"XLM","tokenId":null,"quantity":"0.5","usdAmount":null,"rate":null,"rateSource":null,"confirmations":0,"requiredConfirmations":1,"state":"quarantined","detailCode":"below_minimum","detectedAt":"2026-12-02T11:59:00.9548830Z","creditedAt":null},{"id":"01a2369f-5086-7537-b9bf-1734422c41f6","method":"crypto","status":"credited","chainId":"stellar:testnet","assetSymbol":"XLM","tokenId":null,"quantity":"10","usdAmount":"1.2","rate":"0.12","rateSource":"config","confirmations":1,"requiredConfirmations":1,"state":"credited","detailCode":null,"detectedAt":"2026-12-02T11:58:58.7166210Z","creditedAt":"2026-12-02T11:59:00.2875400Z"}],"error":null,"correlationId":"01a2369f5bb777cdb8a71351ed13b8e1"}
+
+=== off-peg stablecoin: USDT rate overridden to 0.50 -> held ===
+>>> POST /api/v1/diagnostics/wallets-crypto-rate  Idempotency-Key: p11a-rate-1796212731
+>>> body: {"symbol":"USDT","rate":"0.50"}
+<<< 200
+{"success":true,"message":"Rate override applied.","data":{"applied":true},"error":null,"correlationId":"01a2369f5bc97e8183bcbf0f419710ea"}
+
+>>> POST /api/v1/diagnostics/wallets-deposit  Idempotency-Key: p11a-inj-usdt-offpeg-1796212731
+>>> body: {"chainId":"eip155:11155111","destinationAddress":"fake-addr-eip155:11155111-b207a8575b639843","tokenContractAddress":"0xdac17f958d2ee523a2206206994597c13d831ec7","quantity":"10","senderAddress":"0xSenderTest1111111111111111111111111111111111","finality":"final"}
+<<< 200
+{"success":true,"message":"Deposit injected.","data":{"applied":true},"error":null,"correlationId":"01a2369f5bee7ed1ada88d3ce719e819"}
+
+>>> held deposit: {"id": "01a2369f-60ae-7337-98bf-0e5a96f0bea2", "method": "crypto", "status": "held", "chainId": "eip155:11155111", "assetSymbol": "USDT", "tokenId": null, "quantity": "10", "usdAmount": null, "rate": "0.5", "rateSource": "override", "confirmations": 0, "requiredConfirmations": 1, "state": "quarantined", "detailCode": "rate_off_peg", "detectedAt": "2026-12-02T11:59:03.1578860Z", "creditedAt": null}
+>>> POST /api/v1/diagnostics/wallets-crypto-rate  Idempotency-Key: p11a-rate-clear-1796212731
+>>> body: {"symbol":"USDT","rate":null}
+<<< 200
+{"success":true,"message":"Rate override applied.","data":{"applied":true},"error":null,"correlationId":"01a2369f646a7af580a1c07a58a79b01"}
+
+=== reversed deposit -> rejected, never credited ===
+>>> POST /api/v1/diagnostics/wallets-deposit  Idempotency-Key: p11a-inj-bnb-rev-1796212731
+>>> body: {"chainId":"eip155:97","destinationAddress":"fake-addr-eip155:97-6991d9889dd25ade","tokenContractAddress":"native","quantity":"0.01","senderAddress":"0xSenderTest2222222222222222222222222222222222","finality":"reversed"}
+<<< 200
+{"success":true,"message":"Deposit injected.","data":{"applied":true},"error":null,"correlationId":"01a2369f648576bf9688f30f5a794af4"}
+
+>>> GET /api/v1/real/deposits
+<<< 200
+{"success":true,"message":"Deposits loaded.","data":[{"id":"01a2369f-68db-7ff8-a924-7162649f482c","method":"crypto","status":"rejected","chainId":"eip155:97","assetSymbol":"BNB","tokenId":null,"quantity":"0.01","usdAmount":null,"rate":null,"rateSource":null,"confirmations":0,"requiredConfirmations":5,"state":"ignored","detailCode":"reversed","detectedAt":"2026-12-02T11:59:05.3622870Z","creditedAt":null},{"id":"01a2369f-60ae-7337-98bf-0e5a96f0bea2","method":"crypto","status":"held","chainId":"eip155:11155111","assetSymbol":"USDT","tokenId":null,"quantity":"10","usdAmount":null,"rate":"0.5","rateSource":"override","confirmations":0,"requiredConfirmations":1,"state":"quarantined","detailCode":"rate_off_peg","detectedAt":"2026-12-02T11:59:03.1578860Z","creditedAt":null},{"id":"01a2369f-58b0-76eb-b0ae-dd311f1a95c5","method":"crypto","status":"held","chainId":"stellar:testnet","assetSymbol":"XLM","tokenId":null,"quantity":"0.5","usdAmount":null,"rate":null,"rateSource":null,"confirmations":0,"requiredConfirmations":1,"state":"quarantined","detailCode":"below_minimum","detectedAt":"2026-12-02T11:59:00.9548830Z","creditedAt":null},{"id":"01a2369f-5086-7537-b9bf-1734422c41f6","method":"crypto","status":"credited","chainId":"stellar:testnet","assetSymbol":"XLM","tokenId":null,"quantity":"10","usdAmount":"1.2","rate":"0.12","rateSource":"config","confirmations":1,"requiredConfirmations":1,"state":"credited","detailCode":null,"detectedAt":"2026-12-02T11:58:58.7166210Z","creditedAt":"2026-12-02T11:59:00.2875400Z"}],"error":null,"correlationId":"01a2369f744b7af796be8740ecfb0c8d"}
+
+=== SOL deposit on solana:devnet (third chain family) -> credited ===
+>>> USD available before: 1.2
+>>> POST /api/v1/diagnostics/wallets-deposit  Idempotency-Key: p11a-inj-sol01-1796212731
+>>> body: {"chainId":"solana:devnet","destinationAddress":"fake-addr-solana:devnet-40895b19ccdfba4a","tokenContractAddress":"native","quantity":"0.1","senderAddress":"So11111111111111111111111111111111111111112","finality":"pending"}
+<<< 200
+{"success":true,"message":"Deposit injected.","data":{"applied":true},"error":null,"correlationId":"01a2369f748c71f69e0935babeffec51"}
+
+>>> credited deposit: {"id": "01a2369f-78cb-762d-82e6-efcfb2e646df", "method": "crypto", "status": "credited", "chainId": "solana:devnet", "assetSymbol": "SOL", "tokenId": null, "quantity": "0.1", "usdAmount": "15", "rate": "150", "rateSource": "config", "confirmations": 1, "requiredConfirmations": 32, "state": "credited", "detailCode": null, "detectedAt": "2026-12-02T11:59:09.4752250Z", "creditedAt": "2026-12-02T11:59:10.5788370Z"}
+>>> USD available after: 16.2
+>>> making B real-eligible so the ownership check answers 404, not 403
+=== activity feed shows crypto deposits ===
+>>> GET /api/v1/real/activity?type=deposit&limit=10
+<<< 200
+{"success":true,"message":"Activity loaded.","data":{"items":[{"id":"crypto_deposit:01a2369f-78cb-762d-82e6-efcfb2e646df","type":"deposit","status":"credited","at":"2026-12-02T11:59:10.5788370Z","title":"Deposit","amount":"15.000000000000000000","currency":"USD","instrumentId":null,"symbol":"SOL","side":null,"referenceId":"01a2369f-78cb-762d-82e6-efcfb2e646df"},{"id":"crypto_deposit:01a2369f-68db-7ff8-a924-7162649f482c","type":"deposit","status":"rejected","at":"2026-12-02T11:59:05.3622870Z","title":"Deposit","amount":"0.010000000000000000","currency":"BNB","instrumentId":null,"symbol":"BNB","side":null,"referenceId":"01a2369f-68db-7ff8-a924-7162649f482c"},{"id":"crypto_deposit:01a2369f-60ae-7337-98bf-0e5a96f0bea2","type":"deposit","status":"held","at":"2026-12-02T11:59:03.1578860Z","title":"Deposit","amount":"10.000000000000000000","currency":"USDT","instrumentId":null,"symbol":"USDT","side":null,"referenceId":"01a2369f-60ae-7337-98bf-0e5a96f0bea2"},{"id":"crypto_deposit:01a2369f-58b0-76eb-b0ae-dd311f1a95c5","type":"deposit","status":"held","at":"2026-12-02T11:59:00.9548830Z","title":"Deposit","amount":"0.500000000000000000","currency":"XLM","instrumentId":null,"symbol":"XLM","side":null,"referenceId":"01a2369f-58b0-76eb-b0ae-dd311f1a95c5"},{"id":"crypto_deposit:01a2369f-5086-7537-b9bf-1734422c41f6","type":"deposit","status":"credited","at":"2026-12-02T11:59:00.2875400Z","title":"Deposit","amount":"1.200000000000000000","currency":"USD","instrumentId":null,"symbol":"XLM","side":null,"referenceId":"01a2369f-5086-7537-b9bf-1734422c41f6"}],"nextCursor":null,"hasMore":false},"error":null,"correlationId":"01a2369f7f507ab39f6e67bf6c1660e7"}
+
+>>> wallet feed id: crypto_deposit:01a2369f-78cb-762d-82e6-efcfb2e646df
+>>> GET /api/v1/real/activity/crypto_deposit:01a2369f-78cb-762d-82e6-efcfb2e646df
+<<< 200
+{"success":true,"message":"Activity item loaded.","data":{"item":{"id":"crypto_deposit:01a2369f-78cb-762d-82e6-efcfb2e646df","type":"deposit","status":"credited","at":"2026-12-02T11:59:10.5788370Z","title":"Deposit","amount":"15.000000000000000000","currency":"USD","instrumentId":null,"symbol":"SOL","side":null,"referenceId":"01a2369f-78cb-762d-82e6-efcfb2e646df"},"related":{"kind":"crypto_deposit","status":"credited","assetSymbol":"SOL","chainId":"solana:devnet","quantity":"0.1","usdAmount":"15","rate":"150","rateSource":"config","confirmations":1,"requiredConfirmations":32,"detailCode":null,"createdAt":"2026-12-02T11:59:09.475225+00:00","updatedAt":"2026-12-02T11:59:10.578837+00:00"}},"error":null,"correlationId":"01a2369f7f847e83b01fe89b4758cdd5"}
+
+>>> same detail as unrelated user B (expect 404)
+>>> GET /api/v1/real/activity/crypto_deposit:01a2369f-78cb-762d-82e6-efcfb2e646df
+<<< 404
+{"success":false,"message":"The activity item was not found.","data":null,"error":{"code":"resource.not_found","details":null},"correlationId":"01a2369f7f967ce6bb8b7f6639d0a280"}
+
+=== notifications for A ===
+>>> GET /api/v1/notifications?unread=true
+<<< 200
+{"success":true,"message":"Notifications loaded.","data":{"items":[{"id":"01a2369f-78fa-7984-ad99-621dd244e8f1","category":"funding","book":"real","type":"crypto_deposit_credited","title":"Deposit credited","body":"Your 15 deposit was credited to your cash balance.","referenceType":"WalletDeposit","referenceId":"01a2369f78cb762d82e6efcfb2e646df","createdAt":"2026-12-02T11:59:10.5869750Z","readAt":null},{"id":"01a2369f-68fa-7768-9810-a39784ee7a2f","category":"funding","book":"real","type":"crypto_deposit_rejected","title":"Deposit rejected","body":"A detected deposit was reversed on the network and will not be credited.","referenceType":"WalletDeposit","referenceId":"01a2369f68db7ff8a9247162649f482c","createdAt":"2026-12-02T11:59:06.4907580Z","readAt":null},{"id":"01a2369f-60da-7785-a7f5-6c387e158274","category":"funding","book":"real","type":"crypto_deposit_held","title":"Deposit under review","body":"A crypto deposit needs review before it can be credited.","referenceType":"WalletDeposit","referenceId":"01a2369f60ae733798bf0e5a96f0bea2","createdAt":"2026-12-02T11:59:04.4108800Z","readAt":null},{"id":"01a2369f-58ca-7cca-8272-b13aa7cb50d1","category":"funding","book":"real","type":"crypto_deposit_held","title":"Deposit under review","body":"A crypto deposit needs review before it can be credited.","referenceType":"WalletDeposit","referenceId":"01a2369f58b076ebb0aedd311f1a95c5","createdAt":"2026-12-02T11:59:02.3462320Z","readAt":null},{"id":"01a2369f-50ca-77c3-84ae-e07aa72debd4","category":"funding","book":"real","type":"crypto_deposit_credited","title":"Deposit credited","body":"Your 1.2 deposit was credited to your cash balance.","referenceType":"WalletDeposit","referenceId":"01a2369f50867537b9bf1734422c41f6","createdAt":"2026-12-02T11:59:00.2985620Z","readAt":null},{"id":"01a2369f-4936-7abb-bd5c-83bd31c3c504","category":"security","book":"account","type":"kyc_approved","title":"Identity verified","body":"Your identity verification was approved.","referenceType":"ComplianceProfile","referenceId":"01a2369f3a4c7916ae42761a7847024a","createdAt":"2026-12-02T11:58:58.3588070Z","readAt":null}],"nextCursor":null,"hasMore":false,"unreadCount":6},"error":null,"correlatio
+
+=== DB state ===
+crypto|||1.500000000000000000||||0|0|ignored|destination_unknown
+crypto|||1.500000000000000000||||0|0|ignored|destination_unknown
+crypto||native|10.000000000000000000||||0|0|ignored|destination_unknown
+crypto||native|0.500000000000000000||||0|0|ignored|destination_unknown
+crypto||0xdac17f958d2ee523a2206206994597c13d831ec7|10.000000000000000000||||0|0|ignored|destination_unknown
+crypto||native|0.010000000000000000||||0|0|ignored|reversed
+crypto||native|0.100000000000000000||||1|0|ignored|destination_unknown
+crypto|XLM|native|10.000000000000000000|1.200000000000000000|0.120000000000000000|config|1|1|credited|
+crypto|XLM|native|0.500000000000000000||||0|1|quarantined|below_minimum
+crypto|USDT|0xdac17f958d2ee523a2206206994597c13d831ec7|10.000000000000000000|10.000000000000000000|1.000000000000000000|config|0|1|credited|
+crypto|BNB|native|0.010000000000000000||||0|5|ignored|reversed
+crypto|SOL|native|0.100000000000000000|15.000000000000000000|150.000000000000000000|config|1|32|credited|
+crypto|XLM|native|10.000000000000000000|1.200000000000000000|0.120000000000000000|config|1|1|credited|
+crypto|XLM|native|0.500000000000000000||||0|1|quarantined|below_minimum
+crypto|USDT|0xdac17f958d2ee523a2206206994597c13d831ec7|10.000000000000000000||0.500000000000000000|override|0|1|quarantined|rate_off_peg
+crypto|BNB|native|0.010000000000000000||||0|5|ignored|reversed
+crypto|SOL|native|0.100000000000000000|15.000000000000000000|150.000000000000000000|config|1|32|credited|
+crypto_deposit_credited|funding|wallets:deposit:01a2369f50867537b9bf1734
+crypto_deposit_held|funding|wallets:deposit:01a2369f58b076ebb0aedd31
+crypto_deposit_held|funding|wallets:deposit:01a2369f60ae733798bf0e5a
+crypto_deposit_rejected|funding|wallets:deposit:01a2369f68db7ff8a9247162
+crypto_deposit_credited|funding|wallets:deposit:01a2369f78cb762d82e6efcf
+deposit|17

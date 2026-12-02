@@ -24,6 +24,7 @@ public sealed class WalletsModuleBoundaryTests
                 "AskVest.Modules.Ledger",
                 "AskVest.Modules.Catalog",
                 "AskVest.Modules.MarketData",
+                "AskVest.Modules.Notifications",
             ]);
         Wallets.GetReferencedAssemblies()
             .Select(a => a.Name!)
@@ -67,6 +68,7 @@ public sealed class WalletsModuleBoundaryTests
     [InlineData("AskVest.Modules.MarketData.")]
     [InlineData("AskVest.Modules.Compliance.")]
     [InlineData("AskVest.Modules.Identity.")]
+    [InlineData("AskVest.Modules.Notifications.")]
     public void Wallets_Uses_Other_Modules_Only_Through_Contracts(string marker)
     {
         var projectDirectory = WalletsProjectDirectory();

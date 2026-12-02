@@ -41,6 +41,10 @@ public static class WalletsModuleExtensions
         services.AddOptions<WalletsOptions>()
             .Bind(configuration.GetSection(WalletsOptions.SectionName))
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<CryptoDepositOptions>>(CryptoDepositOptions.Validator);
+        services.AddOptions<CryptoDepositOptions>()
+            .Bind(configuration.GetSection(CryptoDepositOptions.SectionName))
+            .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddSingleton<FakeCustodyProvider>();
@@ -76,9 +80,12 @@ public static class WalletsModuleExtensions
         services.AddValidatorsFromAssembly(typeof(WalletsModuleExtensions).Assembly);
 
         services.AddSingleton<ApprovedStablecoins>();
+        services.AddSingleton<CryptoDepositCatalog>();
         services.AddHostedService<StablecoinConfigValidator>();
         services.AddScoped<WalletEventWriter>();
         services.AddScoped<WalletService>();
+        services.AddScoped<Contracts.IWalletsActivity, WalletActivityService>();
+        services.AddScoped<Contracts.IWalletsOperator, WalletsOperatorService>();
         services.AddScoped<AddressBookService>();
         services.AddScoped<WithdrawalService>();
         services.AddScoped<WithdrawalSubmitService>();
